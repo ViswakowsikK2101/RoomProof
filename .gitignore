@@ -1,0 +1,14 @@
+.venv/
+vendor/
+context.txt
+hf.json
+*.log
+__pycache__/
+datasets/
+generated_audio/
+/evaluation/
+checkpoints/
+experiments/
+reports/
+*.zip
+.cache/

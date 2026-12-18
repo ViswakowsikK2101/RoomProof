@@ -1,0 +1,47 @@
+# RoomProof
+
+RoomProof tests how simulated rooms affect English speech captions. It reconstructs speech with frozen FACodec V2, changes one factor at a time and scores the generated audio against a control. This is a research pilot. The model has yet to demonstrate independent room transfer.
+
+## Run locally
+
+Use Python 3.11, Git and FFmpeg. The tested CPU build uses torch and torchaudio 2.6.0. For GPU use a matching CUDA pair. Run commands from the repository root in an activated virtual environment.
+
+```sh
+python -m pip install -r requirements.txt
+python setup_data.py
+python milestone.py
+python -m unittest discover -s tests
+```
+
+Setup fetches [Amphion](https://github.com/open-mmlab/Amphion) at a fixed commit, [LibriSpeech test-clean](https://www.openslr.org/12/) and [dev-clean-2](https://www.openslr.org/31/). The speech corpus is distributed under CC BY 4.0. Model downloads require network access and several GB of free space. Upstream model terms apply separately. Keep weights and voice data local.
+
+To use your own authorized clips, run `python milestone.py a.wav b.wav`. Audio is downmixed and resampled to 16 kHz. Listen to the four files in `generated_audio` or run notebook 01 for inline playback. Read `evaluation/reconstruction.json`. When a transcript is missing, the score measures disagreement between original and reconstructed Whisper text.
+
+## Train and evaluate
+
+Run notebooks 01 through 04 in order. For Colab place the repository contents directly under MyDrive/RoomProof and select a T4. Monitor compute usage and disconnect when done. The training loop has a 20-minute shared budget in notebook 02. Other notebook steps are outside that timer. Set ROOMPROOF_HOME before importing the package to isolate another experiment. Start new runs in a fresh directory to avoid resuming existing state.
+
+The pilot uses 30 Adam updates per model with batches of four paired two-second crops. The CNN predicts T60 and wet fraction from 80-bin log-Mel features. An exponential noise tail and direct path form an impulse response for FFT convolution. Training compares spectra and encourages agreement across utterances in the same room. The two ablations drop consistency or variance regularization. Simulated room parameters never enter the loss as labels. For a larger run call `setup_data.setup(full=True)` and select train-clean-100 in notebook 02.
+
+```sh
+python trials.py 1
+python trials.py
+python report.py
+python deliver.py
+python app.py
+```
+
+Each completed pair is saved atomically. Run the same command to resume. The fixed seed selects 200 distinct short test utterances in 100 different-speaker pairs. Each pair gets a no-swap control and content, speaker, prosody and room interventions. Content sets duration. Prosody codes use nearest-frame alignment. The swap path drops residual codes. The room path can retain acoustic cues from the source and may double reverberation. The two synthetic test conditions are 0.25 s with 20% wet mix and 1.50 s with 65% wet mix. T60 and mix therefore covary.
+
+Mean utterance WER uses the intended transcript. Speaker scores compare against both clean sources. Pitch MAE uses equal-length pitch tracks. Synthetic impulse response NMSE includes random reflection differences. Estimated output T60 reuses the trained network and cannot independently validate transfer. Logistic probes use five speaker-disjoint folds with the corpus metadata labels. Balanced accuracy is a diagnostic. The experiment provides no evidence about human usability.
+
+The local Gradio app accepts clips up to 30 seconds. The caption tab compares original and reconstructed speech against five decay settings at a fixed mix. Use only authorized speech and disclose synthetic audio. The report generator expects the milestone, three training logs, at least one complete trial pair and FFmpeg. It produces a PDF, slides, curves and an audiovisual example under `reports`. The video contains modified excerpts of LibriSpeech test-clean with utterance identifiers on screen.
+
+## Models
+
+- [FACodec V2](https://huggingface.co/amphion/naturalspeech3_facodec) supplies token streams and a speaker embedding.
+- [Whisper Small.en](https://huggingface.co/openai/whisper-small.en) checks linguistic preservation.
+- [SpeechBrain ECAPA-TDNN](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb) checks speaker similarity.
+- [Wav2Vec2 base 960h](https://huggingface.co/facebook/wav2vec2-base-960h) generates captions.
+
+The public repository omits recordings, checkpoints, speaker features and local account data.
