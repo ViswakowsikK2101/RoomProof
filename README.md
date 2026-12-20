@@ -2,6 +2,28 @@
 
 RoomProof tests how simulated rooms affect English speech captions. It reconstructs speech with frozen FACodec V2, changes one factor at a time and scores the generated audio against a control. This is a research pilot. The model has yet to demonstrate independent room transfer.
 
+## Revised experiment
+
+Use Python 3.11.4+ in the 3.11 series. Create the environment and install the requirements below. The original notebooks and pilot commands remain available for reproduction. Notebook 05 runs the revised pipeline. Use a fresh directory for new data or changes to training settings.
+
+```sh
+python setup_data.py
+python -m unittest discover -s tests
+python experiment.py --smoke --all
+python assess.py --smoke
+python subset.py
+python experiment.py --all
+python assess.py
+python v2_report.py main
+python faculty_plan.py
+```
+
+The rehearsal uses a speaker split of 30 minutes of dev-clean-2. The main study selects ten hours from train-clean-100 and one hour from dev-clean. Use fetch_v2.py for complete archives. For the bandwidth-limited path, download dev-clean with fetch_v2.fetch('12/dev-clean.tar.gz') before subset.py. This path samples an ordered prefix of the archive, which limits speaker diversity. These experiments train from scratch. Test-clean exclusions are reconstructed from the original pilot seed. Rehearsal and final samples exclude those clips and use separate utterances. The test set still represents the same corpus and may include speakers from the original pilot evaluation.
+
+Runs are saved under runs/v2 with separate manifests, optimizer snapshots and per-pair results. The training objective uses matching excitation, multi-resolution spectra, Mel energy, waveform and envelope reconstruction, then consistency and variance terms. Labels are used for validation. Best checkpoints use validation T60 error. Model selection averages three seeds and requires improvement over both constant predictors. The median seed represents the winning family.
+
+V2 estimates rooms on reverberant references and decodes speech from the corresponding clean recordings. This isolates rendering but does not demonstrate blind room removal. The residual test measures late energy after inserting silence. Schroeder decay is measured on the applied impulse response, not inferred independently from generated speech. T60 and mix contrasts have separate paired bootstrap intervals. WER and CER preserve written digits. Number and time comparisons are literal and may count spoken equivalents as different. The dashboard uses the selected V2 model when comparison files are available, otherwise the original pilot weights.
+
 ## Run locally
 
 Use Python 3.11, Git and FFmpeg. The tested CPU build uses torch and torchaudio 2.6.0. For GPU use a matching CUDA pair. Run commands from the repository root in an activated virtual environment.
@@ -13,7 +35,7 @@ python milestone.py
 python -m unittest discover -s tests
 ```
 
-Setup fetches [Amphion](https://github.com/open-mmlab/Amphion) at a fixed commit, [LibriSpeech test-clean](https://www.openslr.org/12/) and [dev-clean-2](https://www.openslr.org/31/). The speech corpus is distributed under CC BY 4.0. Model downloads require network access and several GB of free space. Upstream model terms apply separately. Keep weights and voice data local.
+Setup fetches [Amphion](https://github.com/open-mmlab/Amphion) at a fixed commit, [LibriSpeech test-clean](https://www.openslr.org/12/) and [dev-clean-2](https://www.openslr.org/31/). The speech corpus is distributed under CC BY 4.0. The main experiment also uses [RIRS_NOISES](https://www.openslr.org/28/). Model downloads require network access and several GB of free space. Upstream model terms apply separately. Keep weights and voice data local.
 
 To use your own authorized clips, run `python milestone.py a.wav b.wav`. Audio is downmixed and resampled to 16 kHz. Listen to the four files in `generated_audio` or run notebook 01 for inline playback. Read `evaluation/reconstruction.json`. When a transcript is missing, the score measures disagreement between original and reconstructed Whisper text.
 

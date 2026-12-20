@@ -81,3 +81,11 @@ def listen(operation,reference='',mix=.55):
         display(metrics)
     display(Audio(audio[1],rate=audio[0]))
 widgets.interact_manual(listen,operation=['reconstruction','control','content','speaker','prosody','room','captions'],mix=(.05,.95,.05))""")
+
+notebook("05_Controlled_Study","# Controlled room study\nRuns a separate development rehearsal by default. Check available disk and runtime budget before running a full study.",
+"""smoke = True
+subprocess.run([sys.executable,'pipeline_v2.py']+(['--smoke'] if smoke else []),check=True)""",
+"""import json
+study = root/'runs/v2'/('smoke' if smoke else 'main')
+print(json.loads((study/'comparison.json').read_text()))
+print(max(study.glob('*/*/summary.json'),key=lambda p:p.stat().st_mtime).read_text())""")

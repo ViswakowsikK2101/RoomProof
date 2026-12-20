@@ -1,7 +1,7 @@
 from functools import lru_cache
 import re
 import torch
-from jiwer import wer
+from jiwer import wer, cer
 from roomproof import root, device
 
 
@@ -18,10 +18,26 @@ def transcribe(x, caption=False):
     return recognizer(caption)(x.cpu().numpy(), chunk_length_s=25)["text"].strip()
 
 
+def norm(s):
+    return " ".join(re.findall(r"[a-z]+(?:'[a-z]+)?|[0-9]+(?:[:./-][0-9]+)*", s.lower()))
+
+
 def error(ref, hyp):
-    def norm(s):
-        return re.sub("[^a-z' ]", " ", s.lower()).strip()
+    if not norm(ref):
+        raise ValueError("Reference requires words or numbers")
     return wer(norm(ref), norm(hyp))
+
+
+def accessibility(ref,hyp,keywords=()):
+    a,b = norm(ref),norm(hyp)
+    scores = dict(wer=error(a,b),cer=cer(a,b))
+    for key,pattern in [('numbers',r'\d.*'),('negations',r"no|never|not|.*n't"),
+                        ('time_date',r'\d+[:./-].*|am|pm')]:
+        left,right = [[w for w in s.split() if re.fullmatch(pattern,w)] for s in (a,b)]
+        scores[key] = left==right if left or right else None
+    targets = set(norm(' '.join(keywords)).split()) & set(a.split())
+    scores['keyword_recall'] = len(targets & set(b.split()))/len(targets) if targets else None
+    return scores
 
 
 @lru_cache
@@ -47,7 +63,7 @@ def embedding(x):
 def verify(x, y, reference=""):
     original, reconstructed = transcribe(x), transcribe(y)
     return dict(original=original, reconstructed=reconstructed, reference=reference,
-                transcript_disagreement=error(original,reconstructed),
+                transcript_disagreement=error(original,reconstructed) if norm(original) else None,
                 original_wer=error(reference,original) if reference else None,
                 reconstructed_wer=error(reference,reconstructed) if reference else None,
                 speaker_cosine=float(torch.cosine_similarity(embedding(x),embedding(y),dim=0)))

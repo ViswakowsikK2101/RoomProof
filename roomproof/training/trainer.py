@@ -51,7 +51,7 @@ def train(paths, steps=100, batch=4, mode="full", seconds=1800):
         room[:,0] = .1+2.9*room[:,0]
         y = render(x,room,1000+i)
         p,q = net(torch.cat([y,render(z,room,1000+i)])).chunk(2)
-        pred = render(x,p)
+        pred = render(x,p,1000+i)
         stft = spectral(pred,y)
         mel = F.l1_loss(torch.log1p(net.mel(pred)),torch.log1p(net.mel(y)))
         consistency = F.l1_loss(p,q)
@@ -83,3 +83,13 @@ def load(mode="full"):
     model.load_state_dict(torch.load(root/'checkpoints'/f'{mode}.pt',
                                     map_location=device,weights_only=True)['net'])
     return model.eval()
+
+
+def reconstruction(x,y,p,seed):
+    # Relative waveform error and late-energy mismatch, without room labels.
+    pred = render(x,p,seed)
+    scale = y.square().mean(1).clamp_min(1e-8)
+    residual = ((pred-y).square().mean(1)/scale).mean()
+    def energy(a):
+        return F.avg_pool1d(a.square().unsqueeze(1),800,400).clamp_min(1e-8).log()
+    return residual + .1*F.l1_loss(energy(pred),energy(y))

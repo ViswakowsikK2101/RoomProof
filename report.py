@@ -5,8 +5,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedGroupKFold,cross_validate
 from roomproof import root
 
-def summarize():
-    paths = sorted((root/'evaluation/trials').glob('*.json'))
+def summarize(directory=None):
+    directory = directory or root/'evaluation'
+    paths = sorted((directory/'trials').glob('*.json'))
     scores = {}
     speakers,features = [],[]
     labels = {}
@@ -36,7 +37,7 @@ def summarize():
             macro[name] = float(scores_cv['test_f1_macro'].mean())
     data = dict(pairs=len(paths),interventions=len(paths)*4,means=means,
                 probe_balanced_accuracy=probes,probe_macro_f1=macro)
-    (root/'evaluation/summary.json').write_text(json.dumps(data,indent=2))
+    (directory/'summary.json').write_text(json.dumps(data,indent=2))
     return data
 
 

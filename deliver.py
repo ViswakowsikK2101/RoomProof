@@ -98,10 +98,11 @@ def document():
     ppt.save(out/'RoomProof_Round2.pptx')
 
 
-def movie():
-    sample=json.loads((root/'evaluation/trials/000.json').read_text())
+def movie(out=out,audio=audio,trial=None):
+    sample=json.loads((trial or root/'evaluation/trials/000.json').read_text())
     clips=[]
-    for i,row in enumerate(sample['metrics'][3:]):
+    selected=[r for r in sample['metrics'] if r['mode'] in ('control','content','speaker','prosody','room')]
+    for i,row in enumerate(selected):
         mode=row['mode']
         x,rate=sf.read(audio/(mode+'.wav'))
         f=page('No-swap control' if mode=='control' else mode.title()+' swap',

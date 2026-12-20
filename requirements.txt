@@ -21,3 +21,7 @@ safetensors
 sentencepiece
 pyworld
 setuptools<81
+reportlab==4.4.4
+python-docx
+pypdf
+nbformat

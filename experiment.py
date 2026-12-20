@@ -1,0 +1,169 @@
+"""V2 isolated data selection and controlled self-supervised experiments."""
+import argparse
+import hashlib
+import json
+import random
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+import torch
+from roomproof import root,device
+from roomproof.audio.preprocessing import corpus
+from roomproof.training.trainer import reconstruction,crop,spectral
+from roomproof.models.room_renderer import render
+from roomproof.models.room_encoder import RoomEncoder,Temporal
+
+SEEDS=(11,23,37)
+MODES=('cnn','gru','gru_no_consistency','gru_no_variance')
+BASE=root/'runs/v2'
+
+
+def check_splits(groups):
+    seen=set()
+    for paths in groups:
+        speakers={Path(p).stem.split('-')[0] for p in paths}
+        if not speakers or speakers & seen:
+            raise ValueError("Empty split or speaker overlap")
+        seen.update(speakers)
+
+
+def manifest(smoke=False):
+    folder=BASE/('smoke' if smoke else 'main')
+    folder.mkdir(parents=True,exist_ok=True)
+    file=folder/'data.json'
+    if file.exists():
+        data=json.loads(file.read_text())
+        check_splits([data['train'],data['val'],[p for p,_ in corpus()]])
+        return folder,data
+    rng=random.Random(610)
+    def take(split,hours):
+        files=list(corpus(split))
+        rng.shuffle(files)
+        total=0
+        paths=[]
+        for p,_ in files:
+            if not p.exists():
+                continue
+            seconds=sf.info(p).duration
+            if seconds>=2:
+                paths.append(p.relative_to(root).as_posix())
+                total+=seconds
+            if total>=hours*3600:
+                return paths
+        raise ValueError(f"Insufficient data for {split}")
+    if smoke:
+        paths=take('dev-clean-2',.5)
+        holdout=sorted({Path(p).stem.split('-')[0] for p in paths})[:4]
+        train,val=([p for p in paths if (Path(p).stem.split('-')[0] in holdout)==flag]
+                   for flag in (False,True))
+    else:
+        train,val=take('train-clean-100',10),take('dev-clean',1)
+    check_splits([train,val,[p for p,_ in corpus()]])
+    data=dict(train=train,val=val)
+    file.write_text(json.dumps(data,indent=1))
+    return folder,data
+
+
+def batch(paths,seed,n=6):
+    rng=random.Random(seed)
+    torch.manual_seed(seed)
+    x,z=[torch.stack([crop(root/rng.choice(paths),rng) for _ in range(n)]) for _ in range(2)]
+    # Leave 400 ms of silence to expose the decay after speech stops.
+    x[:,-6400:]=0
+    z[:,-6400:]=0
+    room=torch.rand(n,2,device=device)
+    room[:,0]=.2+1.6*room[:,0]
+    room[:,1]=.15+.65*room[:,1]
+    return x,z,room
+
+
+def build(mode):
+    return (RoomEncoder() if mode=='cnn' else Temporal()).to(device)
+
+
+@torch.no_grad()
+def validate(net,paths):
+    net.eval()
+    values=[]
+    for seed in range(30001,30005):
+        x,_,truth=batch(paths,seed)
+        y=render(x,truth,seed)
+        p=net(y)
+        values.append(torch.cat([truth,p],1).cpu().numpy())
+    a=np.concatenate(values)
+    return dict(mae=float(abs(a[:,0]-a[:,2]).mean()),baseline=float(abs(a[:,0]-1.).mean()),
+                mix_mae=float(abs(a[:,1]-a[:,3]).mean()),mix_baseline=float(abs(a[:,1]-.475).mean()),
+                spread=a[:,2:].std(0).tolist(),mean=a[:,2:].mean(0).tolist())
+
+
+def atomic(path,state):
+    tmp=path.with_suffix('.tmp')
+    torch.save(state,tmp)
+    tmp.replace(path)
+
+
+def fit(folder,data,mode,seed,steps,interval):
+    key=hashlib.sha256(json.dumps([data,mode,seed,interval,'matched-v2']).encode()).hexdigest()
+    folder=folder/f'{mode}-{seed}'
+    folder.mkdir(exist_ok=True)
+    latest,best=folder/'latest.pt',folder/'best.pt'
+    torch.manual_seed(seed)
+    net=build(mode)
+    opt=torch.optim.Adam(net.parameters(),lr=.001)
+    history=[]
+    if latest.exists():
+        state=torch.load(latest,map_location=device,weights_only=True)
+        if state['key']!=key:
+            raise ValueError("Incompatible run")
+        net.load_state_dict(state['net'])
+        opt.load_state_dict(state['opt'])
+        history=state['history']
+    for step in range(len(history)+1,steps+1):
+        valid=[r for r in history if 'mae' in r]
+        if valid and len(history)-min(valid,key=lambda r:r['mae'])['step']>=6*interval:
+            break
+        net.train()
+        excitation=100000*seed+step
+        x,z,room=batch(data['train'],excitation)
+        y=render(x,room,excitation)
+        p,q=net(torch.cat([y,render(z,room,excitation)])).chunk(2)
+        pred=render(x,p,excitation)
+        loss=spectral(pred,y)
+        if step>interval:
+            loss+=torch.nn.functional.l1_loss(net.mel(pred).log1p(),net.mel(y).log1p())
+        if step>2*interval:
+            loss+=reconstruction(x,y,p,excitation)
+        ramp=min(1,max(0,step/interval-3))
+        if 'no_consistency' not in mode:
+            loss+=.1*ramp*(p-q).abs().mean()
+        if 'no_variance' not in mode:
+            loss+=.1*ramp*torch.relu(.15-p.std(0)).mean()
+        if not loss.isfinite():
+            raise ArithmeticError("Nonfinite loss")
+        opt.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(net.parameters(),5.)
+        opt.step()
+        history.append(dict(step=step,loss=loss.item()))
+        if step%interval==0 or step==steps:
+            row=history[-1]
+            row.update(validate(net,data['val']))
+            state=dict(key=key,net=net.state_dict(),opt=opt.state_dict(),history=history)
+            atomic(latest,state)
+            if not valid or row['mae']<min(v['mae'] for v in valid):
+                atomic(best,state)
+            (folder/'history.json').write_text(json.dumps(history,indent=1))
+            print(mode,seed,row,flush=True)
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('--smoke',action='store_true')
+    cli.add_argument('--steps',type=int)
+    cli.add_argument('--all',action='store_true')
+    opts=cli.parse_args()
+    folder,data=manifest(opts.smoke)
+    for seed in SEEDS if opts.all else SEEDS[:1]:
+        for mode in MODES if opts.all else ('cnn','gru'):
+            fit(folder,data,mode,seed,opts.steps or (40 if opts.smoke else 500),5 if opts.smoke else 25)

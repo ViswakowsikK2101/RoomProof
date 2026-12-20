@@ -12,3 +12,5 @@ experiments/
 reports/
 *.zip
 .cache/
+/runs/
+/faculty/
