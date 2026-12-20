@@ -184,6 +184,10 @@ def evaluate(smoke,count):
                                       metrics=rows),allow_nan=False))
         tmp.replace(dest)
         print(i+1,flush=True)
+        if smoke and (i+1)%10==0:
+            from check_progress import RUN,status
+            if out.resolve()==RUN.resolve():
+                status()
     data=summarize(out)
     diffs={'t60':[],'mix':[]}
     for file in sorted(trials.glob('*.json')):
