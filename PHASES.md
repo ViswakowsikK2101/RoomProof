@@ -1,6 +1,16 @@
 # RoomProof phase handoff
 
-20 December 2026. Phase 2 complete. Phase 3 authorized up to the report checkpoint. See runs/STATUS.md for the latest verified block. Stop before Phase 4. Use the project root and .venv Python. Preserve runs, datasets/v2parts, checkpoints and the original evaluation directory.
+20 December 2026, 15:44 IST. **Phases 1–3 complete. Paused before Phase 4 of 7.** No active jobs. Local CPU only for this revision. No Colab credits used. Preserve runs, datasets/v2parts, checkpoints and the original evaluation directory.
+
+| Phase | Work | Status |
+|---|---|---|
+| 1 | Correct training and scoring | Complete |
+| 2 | Prepare and validate datasets | Complete |
+| 3 | Rehearse the controlled study | Complete |
+| 4 | Train the main models | Next, not started |
+| 5 | Evaluate on reserved utterances and measured responses | Pending |
+| 6 | Test with consenting participants | Pending |
+| 7 | Finalize and verify all deliverables | Pending |
 
 ## Saved state
 
@@ -10,10 +20,16 @@
 - Phase 2 verified 2,776 training clips from 27 speakers (36,011.72 seconds), 501 validation clips from 40 speakers (3,604.94 seconds) and 325 measured responses. No shared speakers across train, validation and test. See runs/v2/main/data.json and data_checks.json. The 768 MiB training archive prefix is a bandwidth-limited sample.
 - Three-page faculty PDF and editable Word file are in faculty. The consent and listening protocol is V2_PROTOCOL.md.
 
+## Phase 3 findings
+
+All 100 rehearsal pairs have metrics and features. Verified 400 interventions, 100 matched controls, the four-page PDF, four-slide deck, demo audio/video and ZIP. Results are in the active rehearsal directory above. The checkpoint is runs/v2/smoke/cnn-23/best.pt. The rehearsal uses synthetic rooms and a development model. It does not use the main training split or measured responses.
+
+The model ranked decay correctly on 43/50 pairs and wet mix on 50/50. Room-swap T60 MAE was 0.281 s against the 0.15 s target. Mean caption WER was 34.85% for controls and 36.31% for room swaps. The paired 95% intervals for decay and mix both include zero. Content and prosody swaps still have high WER (78.93% and 73.28%). Avoid claims of independent transfer or accessibility benefit until validated.
+
 ## Next sessions
 
 1. Data preparation complete. Recheck with `.venv\Scripts\python.exe check_progress.py --data` if needed.
-2. Resume the CPU rehearsal in blocks with `.venv\Scripts\python.exe assess.py --smoke --count 50`, then 60, 70, 80, 90 and 100. Counts are cumulative. Verify the same run ID, complete JSON and NPZ pairs and no duplicate IDs after each block. After 100 run `.venv\Scripts\python.exe v2_report.py smoke`.
+2. Rehearsal complete. No need to repeat. See runs/STATUS.md and the verified V2_results.zip.
 3. Train the main models in limited blocks after reviewing the rehearsal. Use `.venv\Scripts\python.exe experiment.py --all --steps 25` and raise the cumulative limit by multiples of 25. Resume with unchanged manifests, mode, seed and validation interval. Verify checkpoint and validation loss after each block. Confirm a compute budget before premium GPU training.
 4. Once a candidate beats both constant baselines, run `.venv\Scripts\python.exe assess.py --count 10` and increase the cumulative limit by 10 per block. Verify 100 final pairs, 400 swaps and 100 matched controls. Never pool these with rehearsal scores.
 5. Collect consented classroom recordings and accessibility feedback. Keep human results separate until collected.

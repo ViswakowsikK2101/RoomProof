@@ -62,7 +62,7 @@ def status():
            '## Phase 2 | Dataset',data,'## Phase 3 | CPU rehearsal',
            f'{n}/100 pairs complete, {4*n}/400 interventions and {n} matched controls. {100-n} pairs left.',
            f'CNN seed 23. Results in {RUN.as_posix()}.',
-           'Next pair index '+str(n) if n<100 else 'Verify the report and stop before main training.']
+           'Next pair index '+str(n) if n<100 else 'Phase 3 pairs complete. See PHASES.md for report verification and Phase 4 handoff.']
     tmp=Path('runs/STATUS.tmp')
     tmp.write_text('\n\n'.join(lines)+'\n',encoding='utf-8')
     tmp.replace('runs/STATUS.md')
