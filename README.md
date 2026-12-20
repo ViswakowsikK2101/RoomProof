@@ -4,6 +4,8 @@ RoomProof tests how simulated rooms affect English speech captions. It reconstru
 
 ## Revised experiment
 
+See [Phase 3.5 diagnostics](DIAGNOSTICS.md) for the controlled comparison and outstanding targets. Run `python diagnose.py` after the full original rehearsal to reproduce the paired diagnostics. The rehearsal retains the original decoder. The main evaluation uses a separate run identifier and the corrected speech and rendering path.
+
 Use Python 3.11.4+ in the 3.11 series. Create the environment and install the requirements below. The original notebooks and pilot commands remain available for reproduction. Notebook 05 runs the revised pipeline. Use a fresh directory for new data or changes to training settings.
 
 ```sh

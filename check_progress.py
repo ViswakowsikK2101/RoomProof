@@ -63,6 +63,13 @@ def status():
            f'{n}/100 pairs complete, {4*n}/400 interventions and {n} matched controls. {100-n} pairs left.',
            f'CNN seed 23. Results in {RUN.as_posix()}.',
            'Next pair index '+str(n) if n<100 else 'Phase 3 pairs complete. See PHASES.md for report verification and Phase 4 handoff.']
+    diagnostics=Path('runs/phase35')
+    if diagnostics.is_dir():
+        count=len(list(diagnostics.glob('???.json')))
+        voice=len(list(diagnostics.glob('voice-???.json')))
+        lines.extend(['## Phase 3.5 | CPU diagnostics',
+                      f'{count}/12 matched comparisons and {voice}/12 pitch-center checks saved.',
+                      'See PHASES.md for the decision and next authorized work.'])
     tmp=Path('runs/STATUS.tmp')
     tmp.write_text('\n\n'.join(lines)+'\n',encoding='utf-8')
     tmp.replace('runs/STATUS.md')

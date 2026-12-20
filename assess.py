@@ -105,13 +105,15 @@ def evaluate(smoke,count):
     from trials import vector,pitch
     from roomproof.models.facodec_wrapper import Codec
     from roomproof.inference.swap import swap,factors
+    from roomproof.inference.controlled import matched_swap
     from report import summarize
     net,weights=select(BASE/('smoke' if smoke else 'main'))
     rirs=[] if smoke else real_rirs()
     random.Random(28).shuffle(rirs)
     if not smoke and len(rirs)<50:
         raise ValueError("At least 50 measured responses required for final run")
-    digest=hashlib.sha256(weights.read_bytes()+str(bool(rirs)).encode()+b'design-v2-2').hexdigest()[:12]
+    design=b'design-v2-2' if smoke else b'controlled-35'
+    digest=hashlib.sha256(weights.read_bytes()+str(bool(rirs)).encode()+design).hexdigest()[:12]
     out=weights.parent/digest
     trials=out/'trials'
     trials.mkdir(exist_ok=True,parents=True)
@@ -164,7 +166,10 @@ def evaluate(smoke,count):
         score('matched_codec',codec.decode(codes[0],swap='control'))
         for mode in ('control',)+factors:
             j=int(mode=='room')
-            y=swap(codec,*codes,estimated,mode,seed)
+            if smoke:
+                y=swap(codec,*codes,estimated,mode,seed)
+            else:
+                y=matched_swap(codec,clean,codes,estimated,mode,seed)
             row=score(mode,y,int(mode=='content'))
             voice=embedding(y)
             track=pitch(y)

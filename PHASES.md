@@ -1,12 +1,13 @@
 # RoomProof phase handoff
 
-20 December 2026, 15:44 IST. **Phases 1–3 complete. Paused before Phase 4 of 7.** No active jobs. Local CPU only for this revision. No Colab credits used. Preserve runs, datasets/v2parts, checkpoints and the original evaluation directory.
+20 December 2026, 15:55 IST. **Phases 1–3 and diagnostic phase 3.5 complete. Paused before Phase 4 of 7.** No active jobs. Local CPU only for this revision. No Colab credits used. Preserve runs, datasets/v2parts, checkpoints and the original evaluation directory.
 
 | Phase | Work | Status |
 |---|---|---|
 | 1 | Correct training and scoring | Complete |
 | 2 | Prepare and validate datasets | Complete |
 | 3 | Rehearse the controlled study | Complete |
+| 3.5 | Diagnose transfer and correct inference | Complete, accuracy targets open |
 | 4 | Train the main models | Next, not started |
 | 5 | Evaluate on reserved utterances and measured responses | Pending |
 | 6 | Test with consenting participants | Pending |
@@ -25,6 +26,12 @@
 All 100 rehearsal pairs have metrics and features. Verified 400 interventions, 100 matched controls, the four-page PDF, four-slide deck, demo audio/video and ZIP. Results are in the active rehearsal directory above. The checkpoint is runs/v2/smoke/cnn-23/best.pt. The rehearsal uses synthetic rooms and a development model. It does not use the main training split or measured responses.
 
 The model ranked decay correctly on 43/50 pairs and wet mix on 50/50. Room-swap T60 MAE was 0.281 s against the 0.15 s target. Mean caption WER was 34.85% for controls and 36.31% for room swaps. The paired 95% intervals for decay and mix both include zero. Content and prosody swaps still have high WER (78.93% and 73.28%). Avoid claims of independent transfer or accessibility benefit until validated.
+
+## Phase 3.5 checkpoint
+
+All 12 paired comparisons and 12 pitch checks completed on the first 12 rehearsal pairs. See DIAGNOSTICS.md and runs/phase35. The selected CNN seed 23 was unchanged. No main training or final test audio was used. The original rehearsal remains reproducible. The dashboard and future main evaluation now use the corrected inference path. All 18 tests passed.
+
+Next is Phase 4, starting with a bounded training block after reviewing the diagnostics. Blind decay estimation and speaker retention remain below target. Keep the final test locked until Phase 5. Do not launch paid compute without a confirmed budget.
 
 ## Next sessions
 

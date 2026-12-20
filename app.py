@@ -8,7 +8,8 @@ from roomproof.evaluation.verify import transcribe, verify, accessibility, norm
 from roomproof.models.facodec_wrapper import Codec
 from roomproof.models.room_renderer import render
 from roomproof.training.trainer import load
-from roomproof.inference.swap import swap,factors
+from roomproof.inference.swap import factors
+from roomproof.inference.controlled import apply_room, measured_room, speech_swap
 
 codec = lru_cache(maxsize=1)(Codec)
 @lru_cache(maxsize=1)
@@ -31,23 +32,51 @@ def speech(path):
 
 
 @torch.inference_mode()
-def manipulate(first,second,mode,reference,donor_reference=""):
+def manipulate(first,second,mode,reference,donor_reference="",response="Estimate from B",tail=False):
     x = speech(first)
-    net = codec()
-    a = net.encode(x)
+    detail = {}
+    z = None
     if mode=="reconstruction":
-        y = net.decode(a)
-        detail = {}
+        net = codec()
+        y = net.decode(net.encode(x))
+    elif mode=="room":
+        if response=="Estimate from B":
+            z = speech(second)
+            params = model()(z[None])[0]
+            y = apply_room(x,params)
+            detail = {"estimated T60 (s)":float(params[0]),"estimated wet mix":float(params[1])}
+        else:
+            from assess import decay_time,real_rirs
+            import soundfile as sf
+            available = {p.name:p for p in real_rirs()}
+            if response not in available:
+                raise gr.Error("Choose an installed room response.")
+            samples,rate=sf.read(available[response],dtype='float32',always_2d=True)
+            if rate!=16000:
+                raise gr.Error("Room response must be 16 kHz.")
+            h=torch.tensor(samples[:,0],device=device)
+            h=h[h.abs().argmax().item():]
+            y=measured_room(x,h)
+            detail={"measured response":response,"T60 from response (s)":decay_time(h)}
+        if not tail:
+            y=y[:len(x)]
+        detail["include trailing decay"]=tail
     else:
-        z = speech(second)
-        rooms = torch.cat([model()(w[None]) for w in (x,z)])
-        y = swap(net,a,net.encode(z),rooms,mode)
-        detail = {"estimated T60 and wet mix for A and B":rooms.tolist()}
+        if mode!="control":
+            z=speech(second)
+        net=codec() if mode in ("speaker","content") else None
+        try:
+            y=speech_swap(net,x,z,mode)
+        except ValueError as exc:
+            raise gr.Error(str(exc)) from exc
+    if mode!="control":
+        y=y/y.abs().max().clamp_min(1.)
     source = z if mode=="content" else x
     scores = verify(source,y,donor_reference if mode=="content" else reference)
     from roomproof.evaluation.verify import embedding
     voice = z if mode=="speaker" else x
-    scores["speaker_cosine"] = float(torch.cosine_similarity(embedding(voice),embedding(y),dim=0))
+    if mode in ("speaker","content"):
+        scores["speaker_cosine"] = float(torch.cosine_similarity(embedding(voice),embedding(y),dim=0))
     return (16000,y.cpu().numpy()),{**detail,**scores}
 
 
@@ -80,6 +109,7 @@ def captions(path,reference,mix,keywords="",axis="T60",fixed=.85):
 
 
 def build():
+    from assess import real_rirs
     with gr.Blocks(title="RoomProof") as app:
         gr.Markdown("# RoomProof\nCompare speech and test how reverberation affects captions. Use recordings you have permission to process.")
         with gr.Row():
@@ -89,8 +119,11 @@ def build():
         donor = gr.Textbox(label="Reference transcript for B (content swap)")
         with gr.Tab("Reconstruction and swaps"):
             choice = gr.Radio(["reconstruction","control",*factors],value="reconstruction",label="Operation")
-            gr.Markdown("Content swaps use B’s words. Speaker swaps use B’s voice. Other targets use A.")
-            gr.Button("Generate").click(manipulate,[a,b,choice,ref,donor],[gr.Audio(label="Result"),gr.JSON(label="Whisper and ECAPA")])
+            response=gr.Dropdown(["Estimate from B"]+[p.name for p in real_rirs()],
+                                 value="Estimate from B",label="Room mode only · acoustic reference")
+            tail=gr.Checkbox(value=False,label="Include decay after speech ends (changes scoring duration)")
+            gr.Markdown("Control plays A unchanged. Use dry speech for A because existing echoes remain. Room mode applies B’s estimated acoustics or the selected measured response once. Content uses B’s words and timing with A’s voice and relative pitch. Prosody transfers B’s pitch contour only. Speaker uses B’s voice.")
+            gr.Button("Generate").click(manipulate,[a,b,choice,ref,donor,response,tail],[gr.Audio(label="Result"),gr.JSON(label="Whisper and ECAPA")])
         with gr.Tab("Caption robustness"):
             keywords = gr.Textbox(label="Important words, separated by spaces")
             axis = gr.Radio(["T60","Wet mix"],value="T60",label="Variable to change")
