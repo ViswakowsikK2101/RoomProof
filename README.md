@@ -1,6 +1,6 @@
 # RoomProof
 
-RoomProof tests how simulated rooms affect English speech captions. It reconstructs speech with frozen FACodec V2, changes one factor at a time and scores the generated audio against a control. This is a research pilot. The model has yet to demonstrate independent room transfer.
+RoomProof tests how simulated rooms affect English speech captions. It reconstructs speech with frozen FACodec V2, changes one factor at a time and scores the generated audio against a control. The final study evaluated 100 reserved pairs. Cross-factor leakage remains. See [final metrics and limitations](docs/Technical_Report.md).
 
 ## Revised experiment
 
@@ -69,3 +69,9 @@ The local Gradio app accepts clips up to 30 seconds. The caption tab compares or
 - [Wav2Vec2 base 960h](https://huggingface.co/facebook/wav2vec2-base-960h) generates captions.
 
 The public repository omits recordings, checkpoints, speaker features and local account data.
+
+## Research dashboard
+
+Launch the app with `python app.py`. From Overview, load two installed LibriSpeech test-clean examples or upload authorized recordings. The Audio analyser plots the input signal. Representation explorer exports the complete four-factor representation as JSON. Factor manipulation compares the selected output against the supplied reference or the corresponding input transcript and supports local audio download. The caption lab exports the displayed comparisons and word edits. The Evaluation tab loads final-1-cnn-37-459e985b0178 from runs/handoff when installed and otherwise labels the rehearsal fallback. The full CSV includes pooled WER drift, which obscures opposing directional effects.
+
+The example button uses locally installed LibriSpeech audio. For local inference, keep FACodec, Whisper, Wav2Vec2, ECAPA and the selected room checkpoint available before disconnecting. See [submission checklist](docs/Submission_Checklist.md), [technical report](docs/Technical_Report.md), and the [usability worksheet](docs/Usability_Worksheet.md). Generate the editable final-study deck and accompanying PDF with `python make_jury_deck.py`.

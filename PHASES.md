@@ -43,3 +43,10 @@ Next is Phase 4, starting with a bounded training block after reviewing the diag
 6. Run `.venv\Scripts\python.exe v2_report.py main`. Validate the report, deck, video, source archive and clean installation. Review public files before publishing a revision.
 
 At each stopping point record model, seed, checkpoint path, completed count, failed checks, next command and compute used. No A100 run was launched during this revision.
+
+## Joint execution | December 28, 2026 IST
+
+Phases 1, 2, 3 and 3.5 complete at 739e488. Phases 4 through 7 pending at kickoff. See MASTER_PLAN.md and the owner trackers. Next scientific checkpoint is the CC-001 audit. No main GPU compute recorded at kickoff.
+
+Claude Code completed CC-001 and started CC-002. The audit reproduced all 12 development checkpoints and identified validation and metric corrections. See HANDOFF.md. Main training, final evaluation and integration remain pending. The Codex dashboard, backup check and development jury artifacts are available for review.
+2026-12-28 15:04 IST | HO-005 accepted. Final CNN seed 37 and 17 artifact hashes verified. Loaded weights matched the checkpoint. All 29 displayed values matched CSV. Revised deck and report in reports/round2-review. Phase 4 training and Phase 5 evaluation complete. Phase 6 participant testing and Phase 7 release remain open.

@@ -1,0 +1,11 @@
+﻿# RoomProof project context
+
+Team Abhimanyu is building a four-factor speech research prototype for Samsung Innovation Campus AI Hackathon Round 2. The submission-ready target is January 2, 2027 IST and the official deadline in the approved plan is January 3. The application illustrates how changing room acoustics can affect classroom captions and alter instructions.
+
+Frozen FACodec V2 provides discrete content and prosody codes and a continuous speaker embedding. The custom CNN and CNN-GRU regress decay time and wet mix from log-Mel speech features. Training uses paired excitation, waveform and spectral reconstruction, consistency and variance terms. Simulated room labels are reserved for validation. The synthetic renderer applies a direct path and an exponential noise tail. Measured responses are an independent rendering path. WORLD transfers relative voiced pitch. It does not cover timing or all aspects of FACodec prosody.
+
+Use Python 3.11, the local .venv and CPU by default. See README.md, V2_PROTOCOL.md and PHASES.md for commands, data preparation and history. The 739e488 starting checkpoint has 2,776 training clips, 501 validation clips and 325 measured responses. Local data are under datasets/. Model assets are under checkpoints/. Development weights and results are under runs/v2/smoke, with the CNN seed 23 rehearsal at cnn-23/34a8f9156929. Main manifests are under runs/v2/main. The reserved main evaluation requires 100 pairs, 400 interventions and 100 matched controls.
+
+The rehearsal completed 100 pairs. Phase 3.5 reused 12 of those pairs. Revised dry content WER fell from 34.19% to 11.97%, while source speaker cosine fell from 0.475 to 0.378. Revised voiced pitch correlation reached 0.745. Blind decay MAE was 0.255 s against the 0.15 s target. See DIAGNOSTICS.md for paired conditions and intervals. Room rendering preserves any acoustics already present in the source. Main training and final evidence were pending at the starting checkpoint.
+
+Claude owns research implementation and the evidence handoff. Codex owns the Gradio app, accessibility materials, documents, demonstration and release. MASTER_PLAN.md contains task scope, research targets, GPU budget and the final package layout. The team controls the submission form and supplies consenting participants.
