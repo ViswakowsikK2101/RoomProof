@@ -9,10 +9,12 @@ import numpy as np
 import soundfile as sf
 import torch
 from scipy.signal import fftconvolve
-from experiment import BASE,MODES,SEEDS,build
+from experiment import BASE,MODES,SEEDS,build,criterion
 from roomproof import device,root
 from roomproof.audio.preprocessing import read,corpus
-from roomproof.evaluation.verify import accessibility,embedding,transcribe
+from roomproof.evaluation.metrics import (decay_time,edr_mae,gaps,leakage,pitch_corr,rir_nmse,si_snr,
+                                          stoi,swap_consistency)
+from roomproof.evaluation.verify import accessibility,embedding,error,transcribe
 from roomproof.models.room_renderer import render,impulse
 
 
@@ -20,20 +22,6 @@ def conditions(i):
     # Balanced direction within each single-factor contrast.
     a,b = [(.35,.5),(1.4,.5)] if i%2==0 else [(.85,.25),(.85,.65)]
     return torch.tensor([b,a] if (i//2)%2 else [a,b],device=device)
-
-
-def decay_time(h):
-    # Schroeder T20 from the impulse response, excluding the direct sample.
-    h=h.detach().cpu().numpy() if torch.is_tensor(h) else h
-    energy=np.cumsum(h[::-1].astype(float)**2)[::-1]
-    if len(energy)<200 or energy[128]<=0:
-        return None
-    db=10*np.log10(np.maximum(energy/energy[128],1e-12))
-    idx=np.flatnonzero((db<=-5)&(db>=-25))
-    if len(idx)<50:
-        return None
-    slope=np.polyfit(idx/16000,db[idx],1)[0]
-    return float(-60/slope) if slope<0 else None
 
 
 def paired_ci(diffs):
@@ -48,15 +36,15 @@ def select(folder):
         rows=[]
         for seed in SEEDS:
             history=json.loads((folder/f'{mode}-{seed}/history.json').read_text())
-            rows.append(min([r for r in history if 'mae' in r],key=lambda r:r['mae']))
+            rows.append(min([r for r in history if 'mae' in r],key=criterion))
         results[mode]={key:np.mean([r[key] for r in rows],axis=0).tolist()
-                       for key in ('mae','baseline','mix_mae','mix_baseline','spread')}
-        results[mode]['seed']=SEEDS[int(np.argsort([r['mae'] for r in rows])[1])]
+                       for key in ('mae','baseline','mix_mae','mix_baseline','spread','score') if key in rows[0]}
+        results[mode]['seed']=SEEDS[int(np.argsort([criterion(r) for r in rows])[1])]
     (folder/'comparison.json').write_text(json.dumps(results,indent=2))
     eligible=[m for m,r in results.items() if r['mae']<r['baseline'] and r['mix_mae']<r['mix_baseline']]
     if not eligible:
         raise ValueError('No candidate beats both constant baselines')
-    mode=min(eligible,key=lambda m:results[m]['mae'])
+    mode=min(eligible,key=lambda m:criterion(results[m]))
     seed=results[mode]['seed']
     path=folder/f'{mode}-{seed}/best.pt'
     net=build(mode)
@@ -89,37 +77,101 @@ def real_rirs():
     return sorted(p for p in base.rglob('*.wav') if 'rir' in p.name.lower())
 
 
-def measured(x,path):
+def response(path):
     h,sr=sf.read(path,always_2d=True)
     if sr!=16000:
         raise ValueError(path)
     h=h[:,0]
     h=h[np.argmax(abs(h)):]
-    h=h/max(np.linalg.norm(h),1e-8)
+    return h/max(np.linalg.norm(h),1e-8)
+
+
+def measured_decay(path):
+    return decay_time(response(path))
+
+
+def swap_summary(trials):
+    """Mean and paired-bootstrap interval of swap consistency for each intervention."""
+    result={}
+    rows=[json.loads(p.read_text())['metrics'] for p in sorted(trials.glob('*.json'))]
+    for mode in ('control','content','speaker','prosody','room'):
+        chosen=[r for pair in rows for r in pair if r['mode']==mode]
+        result[mode]={}
+        for key in ('swap_consistency','target_moved'):
+            values=[float(r[key]) for r in chosen if r[key] is not None]
+            result[mode][key]=dict(zip(('mean','low','high'),paired_ci(values)),n=len(values)) if values else None
+        result[mode]['sides']={f:float(np.mean(v)) if (v:=[r['factor_sides'][f] for r in chosen
+                               if r['factor_sides'][f] is not None]) else None for f in chosen[0]['factor_sides']}
+    return result
+
+
+def measured(x,path):
+    h=response(path)
     y=fftconvolve(x.cpu().numpy(),h)[:len(x)]
     return torch.as_tensor(y.copy(),device=device,dtype=x.dtype),decay_time(h)
 
 
+def closeness(net,y,caption,texts,clean,speakers,rooms,voice):
+    """Score one output against source and donor for every factor. Higher is closer."""
+    room=net(y[None])[0]
+    scale=torch.tensor([1.6,.65],device=device)
+    return dict(content=[-error(t,caption) for t in texts],
+                speaker=[float(torch.cosine_similarity(voice,s,dim=0)) for s in speakers],
+                prosody=[pitch_corr(y,x) for x in clean],
+                room=[-float(((room-r)/scale).abs().sum()) for r in rooms])
+
+
+def independence(trials):
+    """Leakage between representations extracted from the same reverberant recording."""
+    from report import sexes
+    blocks={k:[] for k in ('content','speaker','prosody','room')}
+    speakers,rooms=[],[]
+    for path in sorted(trials.glob('*.json')):
+        row=json.loads(path.read_text())
+        speakers+=[name.split('-')[0] for name in row['pair']]
+        rooms+=row['truth']
+        with np.load(path.with_suffix('.npz')) as f:
+            for k,name in enumerate(blocks):
+                blocks[name]+=[f[f'{j}_{k}'] for j in range(2)]
+    rooms=np.array(rooms)
+    labels=dict(speaker=speakers,gender=[sexes()[s] for s in speakers],
+                t60=np.digitize(rooms[:,0],[.6,1.1]),mix=np.digitize(rooms[:,1],[.375,.575]))
+    # Identity needs several recordings per speaker to be held out.
+    if np.unique(speakers,return_counts=True)[1].min()<5:
+        del labels['speaker']
+    rows=leakage(blocks,labels,speakers)
+    return dict(rows=rows,gaps=gaps(rows,MISSING))
+
+
+MISSING=dict(content='No repeated sentence labels in LibriSpeech',
+             prosody='No prosody or style annotation in LibriSpeech')
+
+
 @torch.inference_mode()
-def evaluate(smoke,count):
+def evaluate(smoke,count,dev=False,shard=(0,1)):
     from trials import vector,pitch
     from roomproof.models.facodec_wrapper import Codec
     from roomproof.inference.swap import swap,factors
     from roomproof.inference.controlled import matched_swap
     from report import summarize
-    net,weights=select(BASE/('smoke' if smoke else 'main'))
-    rirs=[] if smoke else real_rirs()
+    # dev runs the corrected pipeline on rehearsal utterances and development weights.
+    net,weights=select(BASE/('smoke' if smoke or dev else 'main'))
+    rirs=[] if smoke else [p for p in real_rirs() if measured_decay(p) is not None]
     random.Random(28).shuffle(rirs)
+    if dev:
+        rirs=rirs[::-1]
     if not smoke and len(rirs)<50:
         raise ValueError("At least 50 measured responses required for final run")
-    design=b'design-v2-2' if smoke else b'controlled-35'
+    design=b'design-v2-2' if smoke else b'controlled-37'
     digest=hashlib.sha256(weights.read_bytes()+str(bool(rirs)).encode()+design).hexdigest()[:12]
-    out=weights.parent/digest
+    out=(BASE/'dev' if dev else weights.parent)/digest
     trials=out/'trials'
     trials.mkdir(exist_ok=True,parents=True)
     print(out,flush=True)
     codec=Codec()
-    for i,pair in enumerate(pairs(count,smoke)):
+    for i,pair in enumerate(pairs(count,smoke or dev)):
+        if i%shard[1]!=shard[0]:
+            continue
         dest=trials/f'{i:03}.json'
         names=[p.stem for p,t in pair]
         if dest.exists():
@@ -135,7 +187,9 @@ def evaluate(smoke,count):
         codes=[codec.encode(x) for x in clean]
         speakers=[embedding(x) for x in clean]
         styles=[pitch(x) for x in clean]
-        features={f'{j}_{k}':v for j in range(2) for k,v in enumerate(vector(codes[j],estimated[j]))}
+        # The rehearsal mixed dry speech features with wet room features. Later stages use one recording.
+        heard=codes if smoke else [codec.encode(x) for x in wet]
+        features={f'{j}_{k}':v for j in range(2) for k,v in enumerate(vector(heard[j],estimated[j]))}
         np.savez(dest.with_suffix('.npz'),**features)
         rows=[]
         def score(name,y,ref=0):
@@ -160,10 +214,17 @@ def evaluate(smoke,count):
         if rirs:
             path=rirs[i%len(rirs)]
             y,rt=measured(clean[0],path)
+            h=response(path)
             measured_prediction=float(net(y[None])[0,0])
             score('measured',y).update(rir=path.name,rir_t20=rt,estimated_t60=measured_prediction,
+                                       in_training_range=.2<=rt<=1.8,
+                                       edr_mae=edr_mae(h,impulse(net(y[None]),seed)[0]),
                                        t60_mae=abs(rt-measured_prediction) if rt is not None else None)
         score('matched_codec',codec.decode(codes[0],swap='control'))
+        if not smoke:
+            # Same codec path as the speaker and content swaps, so their controls match.
+            y=render(codec.decode(codes[0],swap='control')[None],estimated[:1],seed)[0]
+            score('codec_control',y).update(cosine_a=float(torch.cosine_similarity(embedding(y),speakers[0],dim=0)))
         for mode in ('control',)+factors:
             j=int(mode=='room')
             if smoke:
@@ -182,6 +243,16 @@ def evaluate(smoke,count):
                        rendered_t20=decay_time(impulse(estimated[[j]],seed)[0]),
                        target_t60=float(params[j,0]),t60_mae=float(abs(estimated[j,0]-params[j,0])),
                        mix_mae=float(abs(estimated[j,1]-params[j,1])))
+            if not smoke:
+                near=closeness(net,y,row['caption'],[t for p,t in pair],clean,speakers,estimated,voice)
+                row.update(closeness=near,**swap_consistency(near,mode))
+                h,g=impulse(params[[j]],seed)[0],impulse(estimated[[j]],seed)[0]
+                # The direct path dominates full-response NMSE, so report the tail separately.
+                row.update(rir_nmse=rir_nmse(h,g),rir_tail_nmse=rir_nmse(h[1:],g[1:]),edr_mae=edr_mae(h,g))
+                if mode in ('control','room'):
+                    # Only these outputs stay aligned with a true-room reference.
+                    truth=render(clean[0][None],params[[j]],seed)[0]
+                    row.update(si_snr=si_snr(truth,y),stoi=stoi(truth,y))
             if i==0:
                 sf.write(out/f'{mode}.wav',y.cpu().numpy(),16000,subtype='FLOAT')
         tmp=dest.with_suffix('.tmp')
@@ -193,19 +264,29 @@ def evaluate(smoke,count):
             from check_progress import RUN,status
             if out.resolve()==RUN.resolve():
                 status()
+    if shard[1]>1:
+        return  # Rerun without --shard to summarize the saved pairs.
     data=summarize(out)
     diffs={'t60':[],'mix':[]}
     for file in sorted(trials.glob('*.json')):
         scores={r['mode']:r for r in json.loads(file.read_text())['metrics']}
         diffs[['t60','mix'][int(file.stem)%2]].append(scores['room']['wer']-scores['control']['wer'])
     data['paired_wer_delta_95']={k:paired_ci(v) for k,v in diffs.items() if v}
+    if not smoke:
+        data['stage']='development' if dev else 'final'
+        data['swap']=swap_summary(trials)
+        if data['pairs']==100:
+            data['independence']=independence(trials)
     (out/'summary.json').write_text(json.dumps(data,indent=2))
     print(data['paired_wer_delta_95'])
 
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
-    cli.add_argument('--smoke',action='store_true')
+    stage=cli.add_mutually_exclusive_group()
+    stage.add_argument('--smoke',action='store_true')
+    stage.add_argument('--dev',action='store_true')
     cli.add_argument('--count',type=int,choices=range(1,101),default=100)
+    cli.add_argument('--shard',type=int,nargs=2,default=(0,1),metavar=('INDEX','TOTAL'))
     args=cli.parse_args()
-    evaluate(args.smoke,args.count)
+    evaluate(args.smoke,args.count,args.dev,args.shard)

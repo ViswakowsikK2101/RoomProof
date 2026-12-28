@@ -4,25 +4,15 @@ import numpy as np
 import torch
 from roomproof import root,device
 from roomproof.audio.preprocessing import read
-from roomproof.inference.controlled import analyze,apply_room,fit_reference,speech_swap
+from roomproof.inference.controlled import apply_room,fit_reference,speech_swap
 from roomproof.models.room_renderer import render
 from roomproof.models.facodec_wrapper import Codec
+from roomproof.evaluation.metrics import pitch_corr
 from roomproof.evaluation.verify import embedding,error,transcribe
 from assess import pairs,paired_ci
 
 base=root/'runs/v2/smoke/cnn-23/34a8f9156929/trials'
 out=root/'runs/phase35'
-
-
-def pitch_corr(x,donor):
-    tracks=[]
-    for wave in (x,donor):
-        f=analyze(wave)[1]
-        v=np.log(f[f>0])
-        if len(v)<5 or np.std(v)<1e-6:
-            return None
-        tracks.append(np.interp(np.linspace(0,len(v)-1,64),np.arange(len(v)),v))
-    return float(np.corrcoef(*tracks)[0,1])
 
 
 @torch.inference_mode()

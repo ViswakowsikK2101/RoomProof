@@ -1,0 +1,83 @@
+# CLAUDE tracker
+
+The matching task in MASTER_PLAN.md defines priority and acceptance criteria. Ownership follows the plan.
+
+## CC-001 — Audit the existing implementation
+
+- Priority: P0
+- Status: DONE
+- Dependencies: None
+- Files owned: roomproof/evaluation/audit.py
+- Acceptance criteria: See matching MASTER_PLAN.md task.
+- Evidence: runs/audit/cc001/REPORT.md and audit.json. 18/18 tests pass, 12/12 checkpoints reproduce, no speaker overlap. Findings D1 to D11. GPU used: 0 minutes.
+- Updated: 2026-12-28 12:37 IST
+- Next action: None. Corrections continue in CC-002 and CC-003.
+
+
+## CC-002 — Complete missing evaluation requirements
+
+- Priority: P0
+- Status: DONE
+- Dependencies: CC-001
+- Files owned: roomproof/evaluation/, assess.py, report.py, tests/test_metrics.py
+- Acceptance criteria: See matching MASTER_PLAN.md task.
+- Evidence: runs/audit/cc002/REPORT.md, tests/test_metrics.py, 23/23 tests pass, pystoi installed by Codex. Main-model leakage in runs/independence.
+- Updated: 2026-12-28 13:42 IST
+- Next action: STOI needs pystoi (HO-004). Rerun independence.py with the main model.
+
+
+## CC-003 — Improve training stability
+
+- Priority: P0
+- Status: DONE
+- Dependencies: CC-001
+- Files owned: experiment.py, assess.py
+- Acceptance criteria: See matching MASTER_PLAN.md task.
+- Evidence: runs/v2/tuning, CNN seed 23 on 384 validation clips. Batch 16 cosine: score 0.210, T60 0.072 s, mix 0.043 (best at step 500 of 500). Batch 16 constant: score 0.278, T60 0.105 s, mix 0.053 (best at step 175 of 300), stopped early to free memory. Batch 6 constant: score 0.334, T60 0.128 s, mix 0.062 (best at step 275 of 500). These are best-of-run validation values, so slightly optimistic. 23/23 tests pass.
+- Updated: 2026-12-28 13:42 IST
+- Next action: Confirm on three seeds in CC-004. Single-seed gaps are small against step-to-step variation.
+
+## CC-004 — Conduct main GPU training
+
+- Priority: P0
+- Status: DONE
+- Dependencies: CC-003
+- Files owned: runs/v2/main/
+- Acceptance criteria: See matching MASTER_PLAN.md task.
+- Evidence: 12/12 runs, 500 steps, exit 0, 43 min on local CPU. GPU used: 0 minutes. Three-seed means on 384 validation clips: CNN T60 0.083 s, mix 0.043. CNN-GRU 0.098 s, 0.056. Consistency and variance ablations are indistinguishable from CNN-GRU. Selected cnn-37, frozen in runs/v2/main/freeze.json.
+- Updated: 2026-12-28 13:42 IST
+- Next action: 12 runs, 500 steps. Resume with .venv\Scripts\python.exe runs/v2/main/logs/launch.py, then assess.select on validation.
+
+## CC-005 — Validate four-factor independence
+
+- Priority: P0
+- Status: DONE
+- Dependencies: CC-004
+- Files owned: See MASTER_PLAN.md ownership and task scope.
+- Acceptance criteria: See matching MASTER_PLAN.md task.
+- Evidence: runs/handoff/final-1-cnn-37-459e985b0178/limitations.md, leakage_matrix.csv and intervention_results.csv. Independence is partial, not complete.
+- Updated: 2026-12-28 14:55 IST
+- Next action: None.
+
+## CC-006 — Final controlled evaluation
+
+- Priority: P0
+- Status: DONE
+- Dependencies: CC-005
+- Files owned: See MASTER_PLAN.md ownership and task scope.
+- Acceptance criteria: See matching MASTER_PLAN.md task.
+- Evidence: runs/v2/main/cnn-37/459e985b0178: 100/100 pairs, 400 interventions, 100 controls, 100 measured rooms, 69 min CPU. Frozen files unchanged. T60 0.214 s simulated, 0.248 s measured in range: target missed. Intervention success 86.3%: target met.
+- Updated: 2026-12-28 14:55 IST
+- Next action: Optional revision: train with and without silent tails, then test on unused utterances. Needs the team to agree. Never overwrite this run.
+
+## CC-007 — Deliver ML artifacts to Codex
+
+- Priority: P0
+- Status: REVIEW
+- Dependencies: CC-006
+- Files owned: See MASTER_PLAN.md ownership and task scope.
+- Acceptance criteria: See matching MASTER_PLAN.md task.
+- Evidence: runs/handoff/final-1-cnn-37-459e985b0178
+- Updated: 2026-12-28 14:55 IST
+- Next action: Codex acknowledges HO-005.
+

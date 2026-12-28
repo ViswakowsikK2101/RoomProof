@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import random
 from pathlib import Path
 
@@ -17,6 +18,9 @@ from roomproof.models.room_encoder import RoomEncoder,Temporal
 SEEDS=(11,23,37)
 MODES=('cnn','gru','gru_no_consistency','gru_no_variance')
 BASE=root/'runs/v2'
+BATCH=16
+HORIZON=500  # Cosine learning-rate length. Resume with the same value.
+VAL_BATCHES=64  # 384 clips
 
 
 def check_splits(groups):
@@ -72,7 +76,7 @@ def batch(paths,seed,n=6):
     # Leave 400 ms of silence to expose the decay after speech stops.
     x[:,-6400:]=0
     z[:,-6400:]=0
-    room=torch.rand(n,2,device=device)
+    room=torch.rand(n,2).to(device)  # CPU draw keeps rooms identical across devices.
     room[:,0]=.2+1.6*room[:,0]
     room[:,1]=.15+.65*room[:,1]
     return x,z,room
@@ -83,18 +87,31 @@ def build(mode):
 
 
 @torch.no_grad()
-def validate(net,paths):
-    net.eval()
-    values=[]
-    for seed in range(30001,30005):
+def held_out(paths,batches=VAL_BATCHES):
+    """Fixed reverberant validation clips, rendered once per process."""
+    clips=[]
+    for seed in range(30001,30001+batches):
         x,_,truth=batch(paths,seed)
-        y=render(x,truth,seed)
-        p=net(y)
-        values.append(torch.cat([truth,p],1).cpu().numpy())
-    a=np.concatenate(values)
-    return dict(mae=float(abs(a[:,0]-a[:,2]).mean()),baseline=float(abs(a[:,0]-1.).mean()),
-                mix_mae=float(abs(a[:,1]-a[:,3]).mean()),mix_baseline=float(abs(a[:,1]-.475).mean()),
-                spread=a[:,2:].std(0).tolist(),mean=a[:,2:].mean(0).tolist())
+        clips.append((render(x,truth,seed),truth))
+    return clips
+
+
+@torch.no_grad()
+def validate(net,clips):
+    net.eval()
+    a=np.concatenate([torch.cat([truth,net(y)],1).cpu().numpy() for y,truth in clips])
+    row=dict(mae=float(abs(a[:,0]-a[:,2]).mean()),baseline=float(abs(a[:,0]-1.).mean()),
+             mix_mae=float(abs(a[:,1]-a[:,3]).mean()),mix_baseline=float(abs(a[:,1]-.475).mean()),
+             spread=a[:,2:].std(0).tolist(),mean=a[:,2:].mean(0).tolist(),
+             t60_slope=float(np.polyfit(a[:,0],a[:,2],1)[0]))
+    # Mean error relative to the constant predictor. Below 1 beats it.
+    row['score']=(row['mae']/row['baseline']+row['mix_mae']/row['mix_baseline'])/2
+    return row
+
+
+def criterion(row):
+    # Development runs predate the combined score and were selected on decay error.
+    return row.get('score',row['mae'])
 
 
 def atomic(path,state):
@@ -103,10 +120,18 @@ def atomic(path,state):
     tmp.replace(path)
 
 
-def fit(folder,data,mode,seed,steps,interval):
-    key=hashlib.sha256(json.dumps([data,mode,seed,interval,'matched-v2']).encode()).hexdigest()
+def run_key(data,mode,seed,interval,rehearsal=False):
+    settings=['matched-v2'] if rehearsal else [BATCH,HORIZON,VAL_BATCHES,'main-v3']
+    return hashlib.sha256(json.dumps([data,mode,seed,interval,*settings]).encode()).hexdigest()
+
+
+def fit(folder,data,mode,seed,steps,interval,rehearsal=False):
+    # rehearsal keeps the Phase 3 settings so its saved runs stay reproducible.
+    size,batches,patience=(6,4,6) if rehearsal else (BATCH,VAL_BATCHES,10)
+    key=run_key(data,mode,seed,interval,rehearsal)
     folder=folder/f'{mode}-{seed}'
     folder.mkdir(exist_ok=True)
+    clips=None
     latest,best=folder/'latest.pt',folder/'best.pt'
     torch.manual_seed(seed)
     net=build(mode)
@@ -121,11 +146,13 @@ def fit(folder,data,mode,seed,steps,interval):
         history=state['history']
     for step in range(len(history)+1,steps+1):
         valid=[r for r in history if 'mae' in r]
-        if valid and len(history)-min(valid,key=lambda r:r['mae'])['step']>=6*interval:
+        if valid and len(history)-min(valid,key=criterion)['step']>=patience*interval:
             break
         net.train()
+        for group in opt.param_groups if not rehearsal else ():
+            group['lr']=.001*(.05+.95*(1+math.cos(math.pi*min(1,step/HORIZON)))/2)
         excitation=100000*seed+step
-        x,z,room=batch(data['train'],excitation)
+        x,z,room=batch(data['train'],excitation,size)
         y=render(x,room,excitation)
         p,q=net(torch.cat([y,render(z,room,excitation)])).chunk(2)
         pred=render(x,p,excitation)
@@ -148,10 +175,13 @@ def fit(folder,data,mode,seed,steps,interval):
         history.append(dict(step=step,loss=loss.item()))
         if step%interval==0 or step==steps:
             row=history[-1]
-            row.update(validate(net,data['val']))
+            clips=clips or held_out(data['val'],batches)
+            row.update(validate(net,clips))
+            if rehearsal:
+                del row['score']  # Phase 3 selected on decay error alone.
             state=dict(key=key,net=net.state_dict(),opt=opt.state_dict(),history=history)
             atomic(latest,state)
-            if not valid or row['mae']<min(v['mae'] for v in valid):
+            if not valid or criterion(row)<min(map(criterion,valid)):
                 atomic(best,state)
             (folder/'history.json').write_text(json.dumps(history,indent=1))
             print(mode,seed,row,flush=True)
@@ -162,8 +192,12 @@ if __name__=='__main__':
     cli.add_argument('--smoke',action='store_true')
     cli.add_argument('--steps',type=int)
     cli.add_argument('--all',action='store_true')
+    cli.add_argument('--mode',choices=MODES,help='Train one model, for parallel processes')
+    cli.add_argument('--seed',type=int,choices=SEEDS)
     opts=cli.parse_args()
     folder,data=manifest(opts.smoke)
-    for seed in SEEDS if opts.all else SEEDS[:1]:
-        for mode in MODES if opts.all else ('cnn','gru'):
-            fit(folder,data,mode,seed,opts.steps or (40 if opts.smoke else 500),5 if opts.smoke else 25)
+    seeds=[opts.seed] if opts.seed else SEEDS if opts.all else SEEDS[:1]
+    modes=[opts.mode] if opts.mode else MODES if opts.all else ('cnn','gru')
+    for seed in seeds:
+        for mode in modes:
+            fit(folder,data,mode,seed,opts.steps or (40 if opts.smoke else 500),5 if opts.smoke else 25,opts.smoke)

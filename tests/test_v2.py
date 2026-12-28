@@ -58,3 +58,14 @@ class V2(unittest.TestCase):
         from experiment import check_splits
         with self.assertRaises(ValueError):
             check_splits([['1-2-3'],['1-4-5']])
+
+    def test_saved_runs_stay_resumable(self):
+        import json
+        from experiment import BASE,run_key
+        for stage,interval in [('smoke',5),('main',25)]:
+            path=BASE/stage/'cnn-23/best.pt'
+            if not path.exists():
+                self.skipTest('Requires saved runs')
+            data=json.loads((BASE/stage/'data.json').read_text())
+            key=torch.load(path,map_location='cpu',weights_only=True)['key']
+            self.assertEqual(key,run_key(data,'cnn',23,interval,stage=='smoke'))
