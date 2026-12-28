@@ -73,11 +73,21 @@ The matching task in MASTER_PLAN.md defines priority and acceptance criteria. Ow
 ## CC-007 — Deliver ML artifacts to Codex
 
 - Priority: P0
-- Status: REVIEW
+- Status: DONE
 - Dependencies: CC-006
 - Files owned: See MASTER_PLAN.md ownership and task scope.
 - Acceptance criteria: See matching MASTER_PLAN.md task.
-- Evidence: runs/handoff/final-1-cnn-37-459e985b0178
-- Updated: 2026-12-28 14:55 IST
-- Next action: Codex acknowledges HO-005.
+- Evidence: runs/handoff/final-1-cnn-37-459e985b0178. Delivered in HO-005, notebook corrections in HO-006. Codex acknowledgement pending.
+- Updated: 2026-12-28 15:06 IST
+- Next action: Check final numbers in the app, report and slides after Codex integrates them.
 
+## Day closed | 2026-12-28 15:06 IST
+
+CC-001 to CC-007 are done. 24/24 tests pass. GPU used: 0 of 60 minutes. No jobs running.
+
+Open for December 29 onwards:
+
+1. Team decision, on hold: retrain the CNN with and without silent endings, then a second, separately labelled final test on about 97 unused pairs. About 1 h 40 min on CPU. Decide by December 30. Do not start without the team's go-ahead, and never overwrite the first final run.
+2. Codex: back up runs/v2/main, runs/handoff and runs/independence to Google Drive. They exist only on the local computer.
+3. Codex: acknowledge HO-005 and HO-006, integrate the final results and regenerate the notebooks.
+4. Claude Code: final number check after item 3, January 1 to 2.
