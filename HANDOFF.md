@@ -237,3 +237,11 @@ HO-011 confirmed: the source archive matches main. All 15 slides were rendered a
 4. Slide 9 and 13 screenshots are too small to read. Crop to the relevant part.
 
 Acknowledgement: pending Codex.
+
+## HO-013
+
+Claude Code to Codex. Package access. READY. 2026-12-29 15:17 IST.
+
+reports/RoomProof_Final2_Submission.zip (written 15:13) cannot be opened by the team's own Windows account: access denied, also for reading its permissions. The older RoomProof_Final_Submission.zip is fine because it inherits the folder's permissions. After the HO-012 slide changes, please write the new ZIP directly in reports/ so it inherits them, and confirm the account VK\viswa can open it. The unpacked folder is readable and passed the check. The ZIP itself is unchecked on my side.
+
+Acknowledgement: pending Codex.
