@@ -69,3 +69,26 @@ class V2(unittest.TestCase):
             data=json.loads((BASE/stage/'data.json').read_text())
             key=torch.load(path,map_location='cpu',weights_only=True)['key']
             self.assertEqual(key,run_key(data,'cnn',23,interval,stage=='smoke'))
+
+    def test_mixed_endings(self):
+        from unittest import mock
+        import experiment
+        with mock.patch.object(experiment,'crop',lambda path,rng:torch.ones(32000)):
+            old=experiment.batch(['a'],5,32)
+            new=experiment.batch(['a'],5,32,mixed=True)
+        self.assertEqual(float(old[0][:,-6400:].abs().sum()),0)
+        silent=(new[0][:,-1]==0).sum()
+        self.assertTrue(5<silent<27)
+        torch.testing.assert_close(old[2],new[2])
+
+    def test_second_test_is_unused(self):
+        from roomproof import root
+        if not (root/'datasets/LibriSpeech/test-clean').exists():
+            self.skipTest('Requires LibriSpeech')
+        from assess import fresh_pairs,pairs
+        from trials import pairs as pilot
+        def ids(items):
+            return {p.stem for pair in items for p,t in pair}
+        fresh=ids(fresh_pairs())
+        self.assertEqual(len(fresh),200)
+        self.assertFalse(fresh&(ids(pilot())|ids(pairs(100,True))|ids(pairs(100,False))))

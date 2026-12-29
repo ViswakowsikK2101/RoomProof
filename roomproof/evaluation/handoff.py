@@ -34,7 +34,7 @@ def compute(run):
     trials = [json.loads(p.read_text()) for p in sorted((run/'trials').glob('*.json'))]
     assert len(trials) == 100 and len({c for t in trials for c in t['pair']}) == 200
     by = [{r['mode']: r for r in t['metrics']} for t in trials]
-    get = lambda mode, key: np.array([np.nan if (v := b[mode].get(key)) is None else v for b in by], float)
+    get = lambda mode, key: np.array([np.nan if (v := b.get(mode, {}).get(key)) is None else v for b in by], float)
     metrics = []
     def add(name, values, unit, better, target=None, met=None, note=''):
         values = np.asarray(values, float)
@@ -48,8 +48,9 @@ def compute(run):
     add('t60_mae_synthetic', error[..., 0].mean(1), 's', 'lower', '<= 0.15', lambda v: v <= .15, 'Mean of both rooms in a pair')
     add('mix_mae_synthetic', error[..., 1].mean(1), '0-1', 'lower')
     add('t60_mae_constant_predictor', abs(truth[..., 0]-1).mean(1), 's', 'lower', note='Always predicts 1.0 s')
-    inside = np.array([b['measured']['in_training_range'] for b in by])
-    measured = get('measured', 't60_mae')
+    has = np.array(['measured' in b for b in by])
+    inside = np.array([b['measured']['in_training_range'] for b in by if 'measured' in b])
+    measured = get('measured', 't60_mae')[has]
     add('t60_mae_measured_in_range', measured[inside], 's', 'lower', '<= 0.15', lambda v: v <= .15, 'Measured rooms with T20 from 0.2 to 1.8 s')
     if (~inside).any():
         add('t60_mae_measured_out_of_range', measured[~inside], 's', 'lower', note='Outside the training range')
@@ -92,7 +93,7 @@ def figures(out, trials, truth, estimate, inside, leakage, ablations):
         fig.tight_layout()
         fig.savefig(out/f'{name}.png', dpi=170, facecolor='white')
         plt.close(fig)
-    m = [next(r for r in t['metrics'] if r['mode'] == 'measured') for t in trials]
+    m = [r for t in trials for r in t['metrics'] if r['mode'] == 'measured']
     m = np.array([[r['rir_t20'], r['estimated_t60']] for r in m])
     fig, ax = plt.subplots(figsize=(7, 5.4))
     ax.plot([0, 2], [0, 2], color='#c2c2c2', lw=1)

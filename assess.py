@@ -32,7 +32,8 @@ def paired_ci(diffs):
 
 def select(folder):
     results={}
-    for mode in MODES:
+    # The revision trains only the selected architecture.
+    for mode in [m for m in MODES if (folder/f'{m}-{SEEDS[0]}').exists()]:
         rows=[]
         for seed in SEEDS:
             history=json.loads((folder/f'{mode}-{seed}/history.json').read_text())
@@ -60,6 +61,20 @@ def pairs(count,smoke):
     random.Random(804).shuffle(items)
     # Reserve completely separate rehearsal and final utterances.
     items=items[:230] if smoke else items[230:]
+    for _ in range(count):
+        a=items.pop()
+        b=next(v for v in items if v[0].parent.parent!=a[0].parent.parent)
+        items.remove(b)
+        yield a,b
+
+
+def fresh_pairs(count=100):
+    """Second final test: utterances that no earlier stage has used."""
+    from trials import pairs as pilot
+    used={p.stem for stage in (pilot(),pairs(100,True),pairs(100,False)) for pair in stage for p,t in pair}
+    # Slightly longer clips than the first test, because too few short ones remain.
+    items=[(p,t) for p,t in corpus() if p.stem not in used and 24000<=sf.info(p).frames<=70000]
+    random.Random(805).shuffle(items)
     for _ in range(count):
         a=items.pop()
         b=next(v for v in items if v[0].parent.parent!=a[0].parent.parent)
@@ -148,28 +163,31 @@ MISSING=dict(content='No repeated sentence labels in LibriSpeech',
 
 
 @torch.inference_mode()
-def evaluate(smoke,count,dev=False,shard=(0,1)):
+def evaluate(smoke,count,dev=False,shard=(0,1),second=False):
     from trials import vector,pitch
     from roomproof.models.facodec_wrapper import Codec
     from roomproof.inference.swap import swap,factors
     from roomproof.inference.controlled import matched_swap
     from report import summarize
     # dev runs the corrected pipeline on rehearsal utterances and development weights.
-    net,weights=select(BASE/('smoke' if smoke or dev else 'main'))
+    net,weights=select(BASE/('smoke' if smoke or dev else 'revision-wide' if second else 'main'))
+    baseline=select(BASE/'main')[0] if second else None
     rirs=[] if smoke else [p for p in real_rirs() if measured_decay(p) is not None]
     random.Random(28).shuffle(rirs)
     if dev:
         rirs=rirs[::-1]
     if not smoke and len(rirs)<50:
         raise ValueError("At least 50 measured responses required for final run")
-    design=b'design-v2-2' if smoke else b'controlled-37'
+    if second:
+        rirs=rirs[100:]  # The first final test used the first 100.
+    design=b'design-v2-2' if smoke else b'second-2' if second else b'controlled-37'
     digest=hashlib.sha256(weights.read_bytes()+str(bool(rirs)).encode()+design).hexdigest()[:12]
     out=(BASE/'dev' if dev else weights.parent)/digest
     trials=out/'trials'
     trials.mkdir(exist_ok=True,parents=True)
     print(out,flush=True)
     codec=Codec()
-    for i,pair in enumerate(pairs(count,smoke or dev)):
+    for i,pair in enumerate(fresh_pairs(count) if second else pairs(count,smoke or dev)):
         if i%shard[1]!=shard[0]:
             continue
         dest=trials/f'{i:03}.json'
@@ -180,7 +198,7 @@ def evaluate(smoke,count,dev=False,shard=(0,1)):
             continue
         clean=[read(p) for p,t in pair]
         params=conditions(i)
-        seed=40000+i
+        seed=(50000 if second else 40000)+i
         wet=[render(x[None],p[None],seed)[0] for x,p in zip(clean,params)]
         estimated=torch.cat([net(x[None]) for x in wet])
         # Controlled test separates dry speech factors from wet room references.
@@ -211,7 +229,7 @@ def evaluate(smoke,count,dev=False,shard=(0,1)):
         dry_decoded=codec.decode(codec.encode(dry_probe),swap='control')
         score('decoded_wet',decoded).update(tail_db=tail_db(decoded),
             excess_tail_db=tail_db(decoded)-tail_db(dry_decoded))
-        if rirs:
+        if rirs and (not second or i<len(rirs)):  # No repeated rooms in the second test.
             path=rirs[i%len(rirs)]
             y,rt=measured(clean[0],path)
             h=response(path)
@@ -219,12 +237,23 @@ def evaluate(smoke,count,dev=False,shard=(0,1)):
             score('measured',y).update(rir=path.name,rir_t20=rt,estimated_t60=measured_prediction,
                                        in_training_range=.2<=rt<=1.8,
                                        edr_mae=edr_mae(h,impulse(net(y[None]),seed)[0]),
+                                       **(dict(baseline_t60_mae=abs(rt-float(baseline(y[None])[0,0]))) if second else {}),
                                        t60_mae=abs(rt-measured_prediction) if rt is not None else None)
         score('matched_codec',codec.decode(codes[0],swap='control'))
         if not smoke:
             # Same codec path as the speaker and content swaps, so their controls match.
             y=render(codec.decode(codes[0],swap='control')[None],estimated[:1],seed)[0]
             score('codec_control',y).update(cosine_a=float(torch.cosine_similarity(embedding(y),speakers[0],dim=0)))
+        if second:
+            # Same pairs with the true target room, then with the first model's estimates.
+            score('known_room',render(clean[0][None],params[1:],seed)[0])
+            old=torch.cat([baseline(x[None]) for x in wet])
+            for j,name in enumerate(('baseline_control','baseline_room')):
+                y=render(clean[0][None],old[[j]],seed)[0]
+                truth=render(clean[0][None],params[[j]],seed)[0]
+                score(name,y).update(cosine_a=float(torch.cosine_similarity(embedding(y),speakers[0],dim=0)),
+                    t60_mae=float(abs(old[j,0]-params[j,0])),mix_mae=float(abs(old[j,1]-params[j,1])),
+                    si_snr=si_snr(truth,y),stoi=stoi(truth,y))
         for mode in ('control',)+factors:
             j=int(mode=='room')
             if smoke:
@@ -273,7 +302,7 @@ def evaluate(smoke,count,dev=False,shard=(0,1)):
         diffs[['t60','mix'][int(file.stem)%2]].append(scores['room']['wer']-scores['control']['wer'])
     data['paired_wer_delta_95']={k:paired_ci(v) for k,v in diffs.items() if v}
     if not smoke:
-        data['stage']='development' if dev else 'final'
+        data['stage']='development' if dev else 'final-2' if second else 'final'
         data['swap']=swap_summary(trials)
         if data['pairs']==100:
             data['independence']=independence(trials)
@@ -286,7 +315,8 @@ if __name__=='__main__':
     stage=cli.add_mutually_exclusive_group()
     stage.add_argument('--smoke',action='store_true')
     stage.add_argument('--dev',action='store_true')
+    stage.add_argument('--second',action='store_true',help='Second final test of the revision')
     cli.add_argument('--count',type=int,choices=range(1,101),default=100)
     cli.add_argument('--shard',type=int,nargs=2,default=(0,1),metavar=('INDEX','TOTAL'))
     args=cli.parse_args()
-    evaluate(args.smoke,args.count,args.dev,args.shard)
+    evaluate(args.smoke,args.count,args.dev,args.shard,args.second)

@@ -23,6 +23,8 @@ def analyze(x):
     import pyworld
     audio=x.detach().cpu().numpy().astype(np.float64)
     f0,t=pyworld.dio(audio,16000,f0_floor=65,f0_ceil=450)
+    if (f0>0).sum()<5:  # DIO misses some quiet voices. Harvest finds them but is 25 times slower.
+        f0,t=pyworld.harvest(audio,16000,f0_floor=65,f0_ceil=450)
     return audio,pyworld.stonemask(audio,f0,t,16000),t
 
 

@@ -84,7 +84,7 @@ def score(out, count):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser()
-    cli.add_argument('--stage', choices=('smoke', 'main'), default='main', help='source of the room model')
+    cli.add_argument('--stage', choices=('smoke', 'main', 'revision-wide'), default='main', help='source of the room model')
     cli.add_argument('--shard', type=int, nargs=2, metavar=('INDEX', 'TOTAL'))
     args = cli.parse_args()
     net, weights = select(BASE/args.stage)

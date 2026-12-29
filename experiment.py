@@ -10,7 +10,7 @@ import numpy as np
 import soundfile as sf
 import torch
 from roomproof import root,device
-from roomproof.audio.preprocessing import corpus
+from roomproof.audio.preprocessing import corpus,read
 from roomproof.training.trainer import reconstruction,crop,spectral
 from roomproof.models.room_renderer import render
 from roomproof.models.room_encoder import RoomEncoder,Temporal
@@ -69,15 +69,17 @@ def manifest(smoke=False):
     return folder,data
 
 
-def batch(paths,seed,n=6):
+def batch(paths,seed,n=6,mixed=False,span=1.6):
     rng=random.Random(seed)
     torch.manual_seed(seed)
     x,z=[torch.stack([crop(root/rng.choice(paths),rng) for _ in range(n)]) for _ in range(2)]
     # Leave 400 ms of silence to expose the decay after speech stops.
-    x[:,-6400:]=0
-    z[:,-6400:]=0
+    # mixed leaves half the clips without it, since real recordings often stop mid-decay.
+    for clips in (x,z):
+        silent=torch.tensor([not mixed or rng.random()<.5 for _ in range(n)],device=device)
+        clips[silent,-6400:]=0
     room=torch.rand(n,2).to(device)  # CPU draw keeps rooms identical across devices.
-    room[:,0]=.2+1.6*room[:,0]
+    room[:,0]=.2+span*room[:,0]
     room[:,1]=.15+.65*room[:,1]
     return x,z,room
 
@@ -87,11 +89,11 @@ def build(mode):
 
 
 @torch.no_grad()
-def held_out(paths,batches=VAL_BATCHES):
+def held_out(paths,batches=VAL_BATCHES,mixed=False):
     """Fixed reverberant validation clips, rendered once per process."""
     clips=[]
     for seed in range(30001,30001+batches):
-        x,_,truth=batch(paths,seed)
+        x,_,truth=batch(paths,seed,mixed=mixed)
         clips.append((render(x,truth,seed),truth))
     return clips
 
@@ -109,6 +111,16 @@ def validate(net,clips):
     return row
 
 
+def natural(paths):
+    """Whole short utterances with their own endings, like the test. One clip per entry."""
+    clips=[]
+    for i,p in enumerate(sorted(p for p in paths if 24000<=sf.info(root/p).frames<=64000)):
+        u=torch.rand(2,generator=torch.Generator().manual_seed(90000+i))
+        truth=torch.stack((.2+1.6*u[0],.15+.65*u[1]))[None].to(device)
+        clips.append((render(read(root/p)[None],truth,90000+i),truth))
+    return clips
+
+
 def criterion(row):
     # Development runs predate the combined score and were selected on decay error.
     return row.get('score',row['mae'])
@@ -120,15 +132,15 @@ def atomic(path,state):
     tmp.replace(path)
 
 
-def run_key(data,mode,seed,interval,rehearsal=False):
-    settings=['matched-v2'] if rehearsal else [BATCH,HORIZON,VAL_BATCHES,'main-v3']
+def run_key(data,mode,seed,interval,rehearsal=False,mixed=False,wide=False):
+    settings=['matched-v2'] if rehearsal else [BATCH,HORIZON,VAL_BATCHES,'wide-rooms-v5' if wide else 'mixed-tails-v4' if mixed else 'main-v3']
     return hashlib.sha256(json.dumps([data,mode,seed,interval,*settings]).encode()).hexdigest()
 
 
-def fit(folder,data,mode,seed,steps,interval,rehearsal=False):
+def fit(folder,data,mode,seed,steps,interval,rehearsal=False,mixed=False,wide=False):
     # rehearsal keeps the Phase 3 settings so its saved runs stay reproducible.
     size,batches,patience=(6,4,6) if rehearsal else (BATCH,VAL_BATCHES,10)
-    key=run_key(data,mode,seed,interval,rehearsal)
+    key=run_key(data,mode,seed,interval,rehearsal,mixed,wide)
     folder=folder/f'{mode}-{seed}'
     folder.mkdir(exist_ok=True)
     clips=None
@@ -152,7 +164,7 @@ def fit(folder,data,mode,seed,steps,interval,rehearsal=False):
         for group in opt.param_groups if not rehearsal else ():
             group['lr']=.001*(.05+.95*(1+math.cos(math.pi*min(1,step/HORIZON)))/2)
         excitation=100000*seed+step
-        x,z,room=batch(data['train'],excitation,size)
+        x,z,room=batch(data['train'],excitation,size,mixed,2.4 if wide else 1.6)
         y=render(x,room,excitation)
         p,q=net(torch.cat([y,render(z,room,excitation)])).chunk(2)
         pred=render(x,p,excitation)
@@ -175,7 +187,7 @@ def fit(folder,data,mode,seed,steps,interval,rehearsal=False):
         history.append(dict(step=step,loss=loss.item()))
         if step%interval==0 or step==steps:
             row=history[-1]
-            clips=clips or held_out(data['val'],batches)
+            clips=clips or held_out(data['val'],batches,mixed)
             row.update(validate(net,clips))
             if rehearsal:
                 del row['score']  # Phase 3 selected on decay error alone.
@@ -194,10 +206,19 @@ if __name__=='__main__':
     cli.add_argument('--all',action='store_true')
     cli.add_argument('--mode',choices=MODES,help='Train one model, for parallel processes')
     cli.add_argument('--seed',type=int,choices=SEEDS)
+    cli.add_argument('--revision',action='store_true',help='Main data, trained with and without silent endings')
+    cli.add_argument('--wide',action='store_true',help='With --revision, train on rooms up to 2.6 s')
     opts=cli.parse_args()
+    if opts.wide and not opts.revision:
+        cli.error('--wide needs --revision')
+    if opts.revision and opts.smoke:
+        cli.error('--revision uses the main data')
     folder,data=manifest(opts.smoke)
+    if opts.revision:
+        folder=BASE/('revision-wide' if opts.wide else 'revision')
+        folder.mkdir(exist_ok=True)
     seeds=[opts.seed] if opts.seed else SEEDS if opts.all else SEEDS[:1]
     modes=[opts.mode] if opts.mode else MODES if opts.all else ('cnn','gru')
     for seed in seeds:
         for mode in modes:
-            fit(folder,data,mode,seed,opts.steps or (40 if opts.smoke else 500),5 if opts.smoke else 25,opts.smoke)
+            fit(folder,data,mode,seed,opts.steps or (40 if opts.smoke else 500),5 if opts.smoke else 25,opts.smoke,opts.revision,opts.wide)

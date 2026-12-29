@@ -71,3 +71,14 @@ class Corrections(unittest.TestCase):
         p=torch.tensor([.8,.48])
         y=render(x[None],p[None],64)[0]
         torch.testing.assert_close(fit_reference(x,y,64),p,atol=.025,rtol=0)
+
+    def test_pitch_fallback(self):
+        from unittest import mock
+        import pyworld
+        from roomproof.inference.controlled import analyze
+        # Harvest needs overtones, like a voice.
+        x=sum(torch.sin(2*torch.pi*150*k*torch.arange(16000)/16000)/k for k in range(1,9))
+        t=np.arange(201)*.005
+        with mock.patch.object(pyworld,'dio',return_value=(np.zeros(201),t)):
+            f0=analyze(x)[1]
+        self.assertAlmostEqual(np.median(f0[f0>0]),150,delta=3)

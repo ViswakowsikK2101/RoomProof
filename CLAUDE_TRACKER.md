@@ -97,3 +97,70 @@ Open for December 29 onwards:
 - Final number check passed for the current slides, report and Evaluation tab. Gaps sent to Codex in HO-007. Repeat the check if those materials change.
 - HO-005 was accepted by Codex (recorded in PHASES.md). HO-006 and the Drive backup are still open.
 - Retraining is still on hold for the team's decision.
+
+# Improvement phase | authorized by the team 2026-12-29
+
+Scope and acceptance criteria: runs/Claude_Improvement_Brief.md. The retraining hold is lifted. GPU used: 0 of 60 minutes.
+
+## CC-008 — Reconcile the revision
+
+- Priority: P0
+- Status: DONE
+- Dependencies: None
+- Evidence: runs/audit/cc009/REPORT.md
+- Updated: 2026-12-29 11:47 IST
+- Next action: None.
+
+## CC-009 — Correct the room estimation error
+
+- Priority: P0
+- Status: IN_PROGRESS
+- Dependencies: CC-008
+- Evidence: Natural-ending T60 MAE 0.185 to 0.127 s on validation, three seeds. runs/audit/cc009.
+- Updated: 2026-12-29 11:47 IST
+- Next action: Decide between revision and revision-wide by RULE.md.
+
+## CC-010 — Verify independence and room transfer
+
+- Priority: P0
+- Status: TODO
+- Dependencies: CC-009
+- Evidence: Pending
+- Updated: 2026-12-29 11:47 IST
+- Next action: Rerun leakage with the chosen model and add checks that do not use our encoder.
+
+## CC-011 — Improve pitch and voice transfer
+
+- Priority: P0
+- Status: IN_PROGRESS
+- Dependencies: None
+- Evidence: runs/audit/cc011
+- Updated: 2026-12-29 11:47 IST
+- Next action: Compare variants on validation pairs 0 to 39, confirm on 40 to 76.
+
+## CC-012 — Caption robustness and fair comparison
+
+- Priority: P0
+- Status: TODO
+- Dependencies: CC-011
+- Evidence: Pending
+- Updated: 2026-12-29 11:47 IST
+- Next action: Known-target rendering as preservation reference.
+
+## CC-013 — Freeze and evaluate once
+
+- Priority: P0
+- Status: TODO
+- Dependencies: CC-009 to CC-012
+- Evidence: Pending
+- Updated: 2026-12-29 11:47 IST
+- Next action: Write the protocol and freeze hashes first.
+
+## CC-014 — Return the evidence to Codex
+
+- Priority: P0
+- Status: TODO
+- Dependencies: CC-013
+- Evidence: Pending
+- Updated: 2026-12-29 11:47 IST
+- Next action: Due December 31.
