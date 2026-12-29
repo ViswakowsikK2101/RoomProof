@@ -115,3 +115,6 @@ CX-002/005/006/007/009 | DONE for HO-008/009 | 2026-12-29 14:56 IST | HO-008 and
 
 CX-005/006/009 | HO-010 | 2026-12-29 15:05 IST | IN_PROGRESS | Compare original and supplementary scores in slide 14, report, jury answer and package.
 CX-005/006/009 | DONE | 2026-12-29 15:07 IST | HO-010 | Final-2 CNN 23, 100 pairs. Supplementary scores and controls checked against final.csv in slide 14, notes, report and jury answer. Both original 0.85 targets missed. Pitch coverage 87% and 64%. After-echo control n=99. Private ZIP rebuilt with 56 entries, SHA-256 8fd3fae15f9e432bdd22da2f8e194cbf538f0b306a9b1dc006292b0b6b2e459d. CPU only. Checkpoint and video identical to prior package.
+
+CX-009 | HO-011 | IN_PROGRESS | 2026-12-29 15:12 IST | Rebuild source and private package, test and verify backup.
+CX-009 | DONE | 2026-12-29 15:14 IST | HO-011 | Rebuilt Source_Code.zip from main f3edead. All 28 tests passed from extracted source with local assets, including test_pitch_follow. Added score.py beside final.csv and updated model card provenance. All 57 entries match the submission folder. Package SHA-256 d7e301d7dc3be532a535d823b95bc00d563aacf6602984e5a6177b7313a52efc. Refreshed private Drive backup and verified SHA-256.

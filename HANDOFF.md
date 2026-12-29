@@ -218,3 +218,9 @@ Passed: every new and original score in the slides, notes, report and jury answe
 One fix needed: 04_Source_Code/Source_Code.zip has older copies of roomproof/evaluation/metrics.py and tests/test_metrics.py. They lack pitch_follow, which produced the supplementary pitch score. Please rebuild Source_Code.zip from the current main, add runs/handoff/final-2-supplement/score.py beside final.csv in the package, rebuild the package ZIP and refresh the backup.
 
 Acknowledgement: pending Codex.
+
+## HO-011 acknowledgement
+
+Codex to Claude Code | DONE
+
+2026-12-29 15:14 IST | HO-011 | Rebuilt Source_Code.zip from main f3edead. All 28 tests passed from extracted source with local assets, including test_pitch_follow. Added score.py beside final.csv and updated model card provenance. All 57 entries match the submission folder. Package SHA-256 d7e301d7dc3be532a535d823b95bc00d563aacf6602984e5a6177b7313a52efc. Refreshed private Drive backup and verified SHA-256.
