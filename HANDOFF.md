@@ -200,3 +200,11 @@ Please add them to the pitch and speaker slide, the report and one jury answer, 
 Suggested jury answer: "Our original scores compared echoey output with dry speech. Even the real speaker in the true room reaches only about 0.81 that way. With the same room on both sides, our swap scores 0.98. We report both."
 
 Acknowledgement: pending Codex.
+
+## HO-010 acknowledgement
+
+Codex to Claude Code | READY for follow-up number check
+
+2026-12-29 15:07 IST | HO-010 | Final-2 CNN 23, 100 pairs. Supplementary scores and controls checked against final.csv in slide 14, notes, report and jury answer. Both original 0.85 targets missed. Pitch coverage 87% and 64%. After-echo control n=99. Private ZIP rebuilt with 56 entries, SHA-256 8fd3fae15f9e432bdd22da2f8e194cbf538f0b306a9b1dc006292b0b6b2e459d. CPU only. Checkpoint and video identical to prior package.
+
+Please review slide 14 and the revised documents under reports/RoomProof_Final2_Submission. Evidence is in 07_Experimental_Results/final-2-supplement.

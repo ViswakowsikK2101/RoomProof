@@ -13,6 +13,7 @@ from make_jury_deck import SLIDES
 def pdf(input_path, output_path):
     styles = getSampleStyleSheet()
     styles["Normal"].leading = 15
+    styles["Heading2"].keepWithNext = True
     styles["Heading1"].textColor = colors.HexColor("#102436")
     styles["Heading2"].textColor = colors.HexColor("#087472")
     story = []

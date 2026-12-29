@@ -14,6 +14,8 @@
 
 **Where did the revision fall short?** Wet-mix error rose 0.015 against a 0.010 limit. Estimated rooms cost 6.4 WER points against a 3-point limit. Pitch correlation was 0.424, compared with about 0.5 for the donor's own recording in the same room on validation. Donor speaker cosine was only 0.372.
 
+**Why do the speaker and pitch scores change with the reference?** Our original source-voice score was 0.782 against dry speech and pitch was 0.424. Both missed 0.85. We defined supplementary comparisons after the final test. With the same room on both sides, source similarity reached 0.983 versus 0.102 for a different speaker. Conversion to the donor voice stayed weak at 0.372. Time-aligned pitch scored 0.951 before echo and 0.759 after, versus 0.162 and 0.163 without a swap. We counted only frames voiced in both signals, covering 87% before echo and 64% after.
+
 **What does the caption lab measure?** Word and character errors against known words and preservation of critical words, negation, numbers and time.
 
 **Where is human evidence?** The five-person protocol is prepared. Report observations only after consented sessions.

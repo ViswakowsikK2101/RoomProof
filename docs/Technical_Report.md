@@ -102,7 +102,15 @@ Caption word error rate (WER) was 6.4 percentage points higher [3.8, 9.2] with e
 
 Across 400 interventions, the intended factor moved closer to the donor in 87.5% [84.25%, 90.5%]. The room movement check reuses the predictor. A separate measurement of the applied filter against the known target gave 0.095 s decay MAE [0.078, 0.113]. This checks the filter and leaves blind removal of existing room cues unresolved.
 
-Pitch correlation was 0.424 [0.370, 0.475] against the 0.85 target. The donor's own recording in the same room scored about 0.5 on validation, an empirical reference for this measurement. Pitch transfer covers voiced F0. Source speaker cosine reached 0.782 [0.759, 0.805] after room swaps and 0.780 [0.758, 0.800] in controls. The target was 0.85. Speaker conversion remained weak at 0.372 [0.352, 0.392] donor cosine.
+## Original and supplementary comparisons
+
+The original source-voice similarity of 0.782 [0.759, 0.805] and pitch correlation of 0.424 [0.370, 0.475] both missed their 0.85 targets. We defined the supplementary measures after the final test and applied them to the same 100 Final-2 pairs without changing the model or swaps. Brackets show 95% intervals.
+
+**Source voice preservation.** The original comparison used dry source speech. Its no-swap control scored 0.780 [0.758, 0.800]. Comparing the room-swap output with the same source in the known target room gave 0.983 [0.978, 0.987] ECAPA cosine. A different speaker in that room scored 0.102 [0.086, 0.119]. Conversion to the donor voice remained weak at 0.372 [0.352, 0.392].
+
+**Pitch transfer.** The original method stretched both contours to 64 points. On validation the donor's own recording in the same room scored about 0.5. The supplementary analysis compared output log pitch with the donor contour mapped to the source timing. It counted only frames voiced in both signals. Coverage fell from 87% before echo to 64% after echo, so the correlations describe different subsets of frames.
+
+Before echo, pitch correlation was 0.951 [0.933, 0.965] versus 0.162 [0.115, 0.209] without a swap. After echo it was 0.759 [0.712, 0.801] versus 0.163 [0.103, 0.224] without a swap. The after-echo control had 99 valid pairs. The other comparisons used 100. See final-2-supplement/final.csv and PROTOCOL.md.
 
 Final-2 gender probes achieved 77% on content, 67% on prosody and 63% on room features against 50% chance. Validation probes also recovered speaker identity from content and prosody. We cannot claim factor independence. The corpus included no classroom recordings or participant study. Caption robustness on these examples cannot establish a human accessibility benefit.
 
