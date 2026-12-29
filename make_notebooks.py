@@ -48,7 +48,7 @@ for i in range(2):
     print(results[i])
     for label in ['input','reconstruction']:
         display(Audio(filename=str(root/'generated_audio'/f'{label}{i}.wav')))""")
-notebook("02_Train_Room_Encoder","# Self-supervised training\nPilot runs use dev-clean-2. Use a fresh experiment directory for train-clean-100.",
+notebook("02_Train_Room_Encoder","# Pilot self-supervised training\nReproduces the original pilot only. The submitted room encoder is trained in notebook 05.",
 """from roomproof.training.trainer import train
 assert (root/'evaluation/reconstruction.json').exists(), 'Run notebook 01 first'
 paths = sorted((root/'datasets/LibriSpeech/dev-clean-2').rglob('*.flac'))
@@ -63,7 +63,7 @@ plt.xlabel('Update')
 plt.ylabel('Training objective')
 plt.legend()
 plt.show()""")
-notebook("03_Evaluate_Models","# Held-out interventions\nEach completed pair produces a control and four swaps. Rerun to resume.",
+notebook("03_Evaluate_Models","# Pilot interventions\nReproduces the original pilot only. Final results come from notebook 05.",
 """from trials import run
 run(100)""","""from report import summarize
 print(summarize())""")
@@ -82,10 +82,14 @@ def listen(operation,reference='',mix=.55):
     display(Audio(audio[1],rate=audio[0]))
 widgets.interact_manual(listen,operation=['reconstruction','control','content','speaker','prosody','room','captions'],mix=(.05,.95,.05))""")
 
-notebook("05_Controlled_Study","# Controlled room study\nRuns a separate development rehearsal by default. Check available disk and runtime budget before running a full study.",
+notebook("05_Controlled_Study","# Controlled study\nRuns the development rehearsal by default. Set smoke to False for the submitted pipeline. On our 12-thread CPU, training took 43 minutes and the final evaluation 69 minutes.",
 """smoke = True
 subprocess.run([sys.executable,'pipeline_v2.py']+(['--smoke'] if smoke else []),check=True)""",
 """import json
 study = root/'runs/v2'/('smoke' if smoke else 'main')
 print(json.loads((study/'comparison.json').read_text()))
-print(max(study.glob('*/*/summary.json'),key=lambda p:p.stat().st_mtime).read_text())""")
+print(max(study.glob('*/*/summary.json'),key=lambda p:p.stat().st_mtime).read_text())""",
+"""# Leakage between the four representations of the same recording, about 2 minutes on CPU
+if not smoke:
+    subprocess.run([sys.executable,'-m','roomproof.evaluation.independence','--shard','0','1'],check=True)
+    subprocess.run([sys.executable,'-m','roomproof.evaluation.independence'],check=True)""")

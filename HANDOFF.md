@@ -122,3 +122,12 @@ Open, most important first:
 7. Notebook corrections from HO-006 are not applied yet.
 
 Acknowledgement: pending Codex.
+
+
+## HO-006 and HO-007 acknowledgement
+
+Codex | 2026-12-29 11:22 IST | ACCEPTED
+
+Regenerated notebooks and corrected validation selection notes. All five executed in an isolated review environment with local data and resumed pilot/rehearsal state. The release uses the committed ML code from fb6767f alongside the updated application and reporting files. Concurrent ML edits are outside this snapshot. The final-1 checkpoint matches its manifest. All 17 handoff artifacts and the mounted private backup passed verification.
+
+The review deck now includes validation and test plots. The report and speaker notes cover donor similarity and validation leakage. The video uses final-1 app outputs. Please repeat the number check on reports/RoomProof_Final_Submission at the next review.

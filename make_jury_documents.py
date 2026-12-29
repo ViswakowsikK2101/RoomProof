@@ -5,7 +5,7 @@ from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, Preformatted, SimpleDocTemplate, Spacer
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from make_jury_deck import SLIDES
 
@@ -16,12 +16,32 @@ def pdf(input_path, output_path):
     styles["Heading1"].textColor = colors.HexColor("#102436")
     styles["Heading2"].textColor = colors.HexColor("#087472")
     story = []
+    flows = iter([
+        ["16 kHz recording", "FACodec + WORLD + CNN", "Content, speaker, pitch and room"],
+        ["LibriSpeech + RIRS", "Separate speakers and check responses", "2,776 training clips and 501 validation clips"],
+        ["Simulate paired rooms", "Predict and render", "Compare waveforms and spectra", "Update encoder"],
+        ["Source and donor", "Choose one factor", "Decode or filter", "Play and score"],
+        ["Freeze checkpoint", "100 reserved pairs", "Matched controls and swaps", "Bootstrap intervals"],
+    ])
     in_diagram = False
     for line in input_path.read_text(encoding="utf-8-sig").splitlines():
         if line.startswith("```"):
             in_diagram = not in_diagram
+            if in_diagram:
+                steps = next(flows)
+                cells = [Paragraph(f"<b>{i}.</b> {text}", styles["Normal"])
+                         for i, text in enumerate(steps, 1)]
+                chart = Table([cells], colWidths=[445 / len(steps)] * len(steps))
+                chart.setStyle(TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#e3f3ef")),
+                    ("INNERGRID", (0, 0), (-1, -1), 2, colors.white),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 9),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
+                ]))
+                story.extend([chart, Spacer(1, 9)])
         elif in_diagram:
-            story.append(Preformatted(line, styles["Code"]))
+            continue
         elif line.startswith("# "):
             story.append(Paragraph(escape(line[2:]), styles["Title"]))
         elif line.startswith("## "):

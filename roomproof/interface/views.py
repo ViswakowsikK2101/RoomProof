@@ -1,5 +1,7 @@
 import csv
+import hashlib
 import json
+import shutil
 from pathlib import Path
 from tempfile import mkdtemp
 
@@ -9,6 +11,14 @@ from jiwer import process_words
 
 from roomproof import root
 from roomproof.evaluation.verify import norm
+
+
+def demo_file(source):
+    """Stage a trusted demo asset when ROOMPROOF_HOME is outside the Gradio root."""
+    if source.resolve().is_relative_to(Path.cwd()):
+        return str(source)
+    folder = Path(mkdtemp(prefix="roomproof-"))
+    return str(shutil.copyfile(source, folder / source.name))
 
 
 def export(name, data):
@@ -42,8 +52,34 @@ def signal_figure(signal):
     return fig
 
 
+FINAL_RUN = root / "runs/handoff/final-1-cnn-37-459e985b0178"
+
+
+def released_model():
+    """Load the frozen release without regenerating validation comparisons."""
+    import torch
+    from roomproof import device
+    from experiment import build
+
+    manifest_path = FINAL_RUN / "model_manifest.json"
+    if not manifest_path.exists():
+        return None
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    checkpoint = root / "runs/v2/main/cnn-37/best.pt"
+    if not checkpoint.is_file():
+        raise ValueError("Restore the CNN seed 37 checkpoint using the model card.")
+    with checkpoint.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != manifest["checkpoint_sha256"]:
+            raise ValueError("The CNN checksum differs from the release. Restore the verified checkpoint.")
+        stream.seek(0)
+        state = torch.load(stream, map_location=device, weights_only=True)
+    model = build("cnn")
+    model.load_state_dict(state["net"])
+    return model.eval()
+
+
 def evidence():
-    final = root / "runs/handoff/final-1-cnn-37-459e985b0178"
+    final = FINAL_RUN
     if (final / "metrics.json").is_file():
         data = json.loads((final / "metrics.json").read_text(encoding="utf-8"))
         columns = ["metric", "value", "low_95", "high_95", "n", "unit", "better", "target", "target_met", "note"]
@@ -54,7 +90,7 @@ def evidence():
             "WER changes are fractions. Adding reverberation increased errors and reducing it decreased them. "
             "The pooled drift obscures these opposing effects. Speaker information leaked into other representations."
         )
-        return label, columns, rows, str(final / "metrics.csv")
+        return label, columns, rows, demo_file(final / "metrics.csv")
     columns = ["Model", "Seed", "T60 MAE (s)", "Baseline T60 MAE (s)",
                "Wet-mix MAE", "Baseline wet-mix MAE"]
     source = root / "runs/v2/smoke/comparison.json"

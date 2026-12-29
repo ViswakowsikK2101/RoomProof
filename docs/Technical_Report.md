@@ -94,6 +94,10 @@ Simulated T60 MAE was 0.214 s [0.195, 0.232] versus a constant predictor at 0.33
 
 Pitch correlation reached 0.473 [0.419, 0.529]. Room-swap speaker cosine reached 0.762 [0.739, 0.786], similar to the control at 0.759 [0.735, 0.782]. Both pitch and speaker targets were 0.85. The study used LibriSpeech and simulated or measured filters. Classroom and participant outcomes remain untested.
 
+## Representation probes and donor similarity
+
+On 240 validation recordings the room representation had the best balanced accuracy for decay quartile (66.25%) and wet-mix quartile (79.17%) against 25% chance. Speaker identity was near chance at 3.33% versus 4.17% (leakage_matrix.csv). On the final speaker swaps, cosine similarity to the donor was only 0.359 [0.336, 0.381]. Moving closer to a donor can still leave a weak voice match.
+
 ## Reproduction
 
 Use Python 3.11, Git and FFmpeg. Install requirements.txt, run setup_data.py and run the tests with python -m unittest discover -s tests. Launch python app.py from the repository root. See README.md for pretrained weights, local checkpoint layout and split preparation. Use the LibriSpeech examples in Overview after installing test-clean. Preserve the pilot and rehearsal directories when reproducing main experiments.

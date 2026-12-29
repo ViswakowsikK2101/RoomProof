@@ -35,7 +35,7 @@ def export(folder):
             fig.savefig(path,dpi=115)
             deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_picture(str(path),0,0,deck.slide_width,deck.slide_height)
             plt.close(fig)
-        fig,ax=slide('Validation decay error across three seeds','Checkpoints use validation decay error. Both decay and wet mix must outperform constants.')
+        fig,ax=slide('Validation decay error across three seeds','Main selection averages validation decay and wet-mix errors relative to their constant predictors.')
         ax.bar(list(comparison),[v['mae'] for v in comparison.values()],color='#006b64')
         ax.axhline(comparison['cnn']['baseline'],label='Constant predictor',ls='--',color='#b75b27')
         ax.legend()

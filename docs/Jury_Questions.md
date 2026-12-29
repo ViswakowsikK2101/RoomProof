@@ -10,7 +10,7 @@
 
 **Does the prosody operation transfer an entire speaking style?** The implemented operation changes relative voiced F0. FACodec prosody tokens are exposed separately.
 
-**What is the strongest limitation in the current evidence?** The diagnostic subset showed better intelligibility for content and pitch intervention, with reduced source speaker similarity for content. Blind T60 error exceeded the target.
+**What is the strongest limitation in the current evidence?** Decay error exceeded the 0.15 s target. It reached 0.214 s in simulation and 0.248 s in measured rooms within range. The training clips ended in silence, which may explain the upward bias of about 0.2 s. Donor voice similarity was 0.359 and pitch correlation was 0.473.
 
 **What does the caption lab measure?** Word and character errors against known words and preservation of critical words, negation, numbers and time.
 

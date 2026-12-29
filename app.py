@@ -10,12 +10,16 @@ from roomproof.models.room_renderer import render
 from roomproof.training.trainer import load
 from roomproof.inference.swap import factors
 from roomproof.inference.controlled import analyze, apply_room, measured_room, speech_swap
-from roomproof.interface.views import caption_changes, evidence, export, signal_figure
+from roomproof.interface.views import caption_changes, demo_file, evidence, export, signal_figure
 
 codec = lru_cache(maxsize=1)(Codec)
 @lru_cache(maxsize=1)
 def model():
     from assess import select
+    from roomproof.interface.views import released_model
+    released = released_model()
+    if released is not None:
+        return released
     from experiment import BASE
     for stage in ('main','smoke'):
         if (BASE/stage/'comparison.json').exists():
@@ -123,7 +127,7 @@ def demo_inputs():
     for path, transcript in corpus():
         speaker = path.name.split("-")[0]
         if speaker not in speakers and path.is_file() and len(transcript.split()) <= 25:
-            samples.append((str(path), transcript))
+            samples.append((demo_file(path), transcript))
             speakers.add(speaker)
             if len(samples) == 2:
                 return samples[0][0], samples[1][0], samples[0][1], samples[1][1]
@@ -202,6 +206,12 @@ def build():
 
     css = """
     .gradio-container { max-width: 76rem !important; margin-inline: auto !important; }
+    .gradio-container { width: 100% !important; min-width: 0 !important; }
+    .gradio-container main, .gradio-container .tabs { min-width: 0; max-width: 100%; }
+    @media (max-width: 640px) {
+        .gradio-container main { padding-inline: 12px !important; }
+        .gradio-container .prose { overflow-wrap: anywhere; }
+    }
     #roomproof-title h1 { letter-spacing: -.045em; margin-bottom: .25rem; }
     #roomproof-title { padding-block: .75rem; }
     .gradio-container :focus-visible { outline: 3px solid #087e81; outline-offset: 3px; }
