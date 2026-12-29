@@ -55,7 +55,7 @@ def pdf(input_path, output_path):
 def main():
     from matplotlib import pyplot as plt
 
-    output = Path("reports/round2-review")
+    output = Path("reports/round2-final2")
     output.mkdir(parents=True, exist_ok=True)
     pdf(Path("docs/Technical_Report.md"), output / "Technical_Report.pdf")
     pdf(Path("docs/Jury_Questions.md"), output / "Expected_Questions.pdf")

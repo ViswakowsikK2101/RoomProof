@@ -21,7 +21,7 @@ def model():
     if released is not None:
         return released
     from experiment import BASE
-    for stage in ('main','smoke'):
+    for stage in ('revision-wide', 'main', 'smoke'):
         if (BASE/stage/'comparison.json').exists():
             try:
                 return select(BASE/stage)[0]
@@ -253,7 +253,7 @@ def build():
             tail = gr.Checkbox(label="Include trailing room decay")
             gr.Markdown("Use dry speech for A in room mode, since existing echoes remain. "
                         "Content uses B's words and timing. Speaker uses B's voice. Prosody transfers relative pitch only. "
-                        "The final CNN can overestimate decay by about 0.2 s on speech without trailing silence. Select an installed measured response for direct filtering.")
+                        "Final-2 estimates averaged 0.06 s high for decay and 0.05 high for wet mix. Select an installed measured response for direct filtering.")
             generate = gr.Button("Generate comparison", variant="primary")
             generated = gr.Audio(label="Generated recording")
             with gr.Row():

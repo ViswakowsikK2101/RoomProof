@@ -19,41 +19,46 @@ SLIDES = [
      "FACodec codes and WORLD pitch are separate signals."),
     ("System architecture", "Audio at 16 kHz -> frozen FACodec V2 and custom room encoder -> selected intervention -> playback and scoring",
      "Point to the pretrained and team-built components."),
-    ("Custom acoustic encoder", "80-bin log-Mel input -> CNN or CNN-GRU -> room decay and wet fraction",
-     "Explain why the two outputs are interpretable and where predictions fail."),
-    ("Training without room labels in the loss", "Simulate shared acoustics for paired speech. Render from known dry excitation and optimize reconstruction, consistency and variance.",
-     "Synthetic room labels are reserved for validation."),
-    ("Final evaluation", "100 reserved recording pairs, 400 interventions. The intended factor moved closer to the donor in 86.25% of trials [83.0%, 89.5%].",
-     "Source: final-1-cnn-37-459e985b0178/metrics.json. Pair bootstrap ignores repeated speakers. Room success uses the same encoder."),
-    ("Live comparison", "Load A and B. Choose room transfer and listen to both recordings. Check captions against the spoken reference.",
-     "Distinguish direct measured filtering from estimation. The CNN can overestimate decay by about 0.2 s."),
-    ("Reverberation changes caption errors", "More echo increased WER by 39.9 percentage points [31.6, 48.5]. Less echo reduced WER by 44.6 points [37.3, 52.2].",
-     "Each direction has 50 pairs. The opposing changes prevent assessment of the pooled drift target."),
-    ("What leaks across factors?", "Validation room features separated decay and wet mix best (66% and 79% vs 25% chance). Content and prosody leaked identity.",
-     "Explain that target movement alone cannot establish factor independence."),
-    ("Room decay error exceeds the target", "Target 0.15 s. Simulated MAE 0.214 s [0.195, 0.232]. In-range measured MAE 0.248 s [0.221, 0.275]. Constant baseline in simulation 0.337 s [0.300, 0.375].",
-     "91 measured rooms in range. Three-seed ablations found no measurable benefit from consistency or variance."),
-    ("Caption robustness", "Use reference words to check negation, deadlines and numbers. The study covers recorded speech. Participant testing remains open.",
-     "Show the observed outcome including zero errors."),
-    ("Pitch and speaker targets remain open", "Pitch correlation 0.473 [0.419, 0.529]. Room-swap speaker cosine 0.762 [0.739, 0.786]. Control cosine 0.759 [0.735, 0.782]. Both targets were 0.85. Speaker conversion reached only 0.359 [0.336, 0.381] donor cosine.",
-     "Pitch transfer covers voiced F0 only. Speaker preservation is similar to the matched control."),
-    ("Team contributions", "Custom acoustic encoder, controlled experiments and an interactive caption robustness lab.",
-     "Short route: slides 1, 3, 4, 6, 9, 10, 14 and 15."),
+    ("Why the first model missed the target", "Final-1 simulated decay error was 0.214 s [0.195, 0.232]. Training clips ended in silence. Removing that silence in validation exposed a systematic overestimate.",
+     "Final-1 used its own 100 pairs. The 0.15 s goal motivated the revision. Use the new paired comparison to quantify improvement."),
+    ("Train on more realistic endings", "We mixed natural and silent endings and widened the simulated room range. Validation selected CNN seed 23.",
+     "The training loss compares reconstructed speech and paired features. Room labels support validation. The second test evaluates the combined changes."),
+    ("A fresh test for both models", "We froze the candidate before testing both models on 100 unused pairs. Across 400 swaps, the intended factor moved closer to the donor in 87.5% of trials [84.25%, 90.5%].",
+     "The final-2 pair bootstrap ignores repeated speakers. Room movement uses our own encoder. Independent applied-filter decay MAE was 0.095 s [0.078, 0.113]."),
+    ("Listen to the room transfer", "Play A, then transfer the estimated room from B. Check the words before and after playback.",
+     "Mean bias was +0.06 s for decay and +0.05 for wet mix. Existing source echoes remain."),
+    ("The direction of a swap matters", "Adding reverberation raised word error rate by 42.1 points [35.5, 48.7]. Reducing it lowered the rate by 44.5 points [38.6, 50.4].",
+     "There were 50 pairs in each direction. Compare estimated and known rooms to isolate the cost of estimation."),
+    ("Speaker information still leaks", "With chance at 50%, gender probes reached 77% on content, 67% on prosody and 63% on room features.",
+     "Final-2 leakage matrix. Validation also showed speaker identity in both token streams. The representations remain correlated."),
+    ("Decay error fell below 0.15 seconds", "Simulation improved from 0.199 to 0.094 s. Across 75 measured rooms in range, error fell from 0.243 to 0.086 s.",
+     "Both models used exactly the same final-2 pairs. Paired changes were -0.105 s [-0.123, -0.087] and -0.157 s [-0.184, -0.128]. The measured range is 0.2 to 1.8 s. Three out-of-range rooms gave 3.934 s MAE."),
+    ("Two limits were missed", "Wet-mix error rose from 0.037 to 0.052 (allowed rise 0.010). Estimated rooms cost 6.4 WER points versus known rooms (limit 3).",
+     "Paired wet-mix change +0.015 [0.011, 0.019]. Estimated versus known room gap +6.4 points [3.8, 9.2]. No human outcomes were measured."),
+    ("Pitch and speaker transfer", "Pitch correlation was 0.424 [0.370, 0.475]. The donor's own recording in the same room scored about 0.5 on validation. Room-swap source cosine was 0.782 [0.759, 0.805]. Speaker conversion reached 0.372 [0.352, 0.392] donor cosine.",
+     "The validation reference is an empirical ceiling for this measurement. Both original 0.85 targets remain unmet. No-swap source cosine was 0.780."),
+    ("What RoomProof demonstrates", "Our custom encoder improved decay estimates in rooms up to 1.8 s. The caption lab exposes what changes when the estimated room replaces the known one.",
+     "Short route: slides 1, 3, 4, 6, 8, 9, 12, 13 and 15. The paired evidence is in comparison_with_first_model.csv."),
 ]
 
 
 def main():
-    output = Path("reports/round2-review")
+    output = Path("reports/round2-final2")
     output.mkdir(parents=True, exist_ok=True)
     deck = Presentation()
     deck.slide_width = Inches(13.333)
     deck.slide_height = Inches(7.5)
     pdf = Canvas(str(output / "RoomProof_Round2.pdf"), pagesize=(960, 540))
-    figures = Path("runs/handoff/final-1-cnn-37-459e985b0178/figures")
-    charts = {7: figures / "ablations.png", 9: Path("runs/pair.png"),
+    figures = Path("runs/handoff/final-2-cnn-23-f75642ce5227/figures")
+    charts = {7: figures / "ablations.png", 9: Path("runs/demo-final2/pair.png"),
               11: figures / "leakage.png", 12: figures / "decay_estimates.png",
-              13: Path("runs/captions.png")}
+              13: Path("runs/demo-final2/captions.png")}
     for index, (heading, body, notes) in enumerate(SLIDES, 1):
+        stage = "FINAL-2   /   CNN 23   /   95% INTERVALS"
+        if index == 6:
+            stage = "FINAL-1   /   CNN 37   /   95% INTERVALS"
+        elif index == 7:
+            stage = "VALIDATION"
         chart = charts.get(index)
         if chart and not chart.is_file():
             chart = None
@@ -63,7 +68,7 @@ def main():
         pdf.setFillColor("#f2f7f7")
         pdf.rect(0, 0, 960, 540, stroke=0, fill=1)
         for value, y, size, color in [
-            ("ROOMPROOF   /   TEAM ABHIMANYU   /   " + ("VALIDATION" if index in (7, 11) else "FINAL STUDY   /   CNN 37   /   95% INTERVALS"), 0.58, 14, "087472"),
+            ("ROOMPROOF   /   TEAM ABHIMANYU   /   " + stage, 0.58, 14, "087472"),
             (heading, 1.18, 34, "102436"),
             (body, 2.4, 20 if chart else 25, "102436"),
         ]:

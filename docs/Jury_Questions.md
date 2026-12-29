@@ -10,7 +10,9 @@
 
 **Does the prosody operation transfer an entire speaking style?** The implemented operation changes relative voiced F0. FACodec prosody tokens are exposed separately.
 
-**What is the strongest limitation in the current evidence?** Decay error exceeded the 0.15 s target. It reached 0.214 s in simulation and 0.248 s in measured rooms within range. The training clips ended in silence, which may explain the upward bias of about 0.2 s. Donor voice similarity was 0.359 and pitch correlation was 0.473.
+**Why release the revised encoder?** In Final-2 we tested both models on the same 100 new pairs. Simulated decay error fell from 0.199 to 0.094 s. Across 75 in-range measured rooms it fell from 0.243 to 0.086 s. We mixed natural and silent endings and widened the training range.
+
+**Where did the revision fall short?** Wet-mix error rose 0.015 against a 0.010 limit. Estimated rooms cost 6.4 WER points against a 3-point limit. Pitch correlation was 0.424, compared with about 0.5 for the donor's own recording in the same room on validation. Donor speaker cosine was only 0.372.
 
 **What does the caption lab measure?** Word and character errors against known words and preservation of critical words, negation, numbers and time.
 

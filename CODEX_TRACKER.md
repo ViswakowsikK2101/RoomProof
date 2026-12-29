@@ -108,3 +108,7 @@ CX-002 / CX-009 | DONE for HO-004 | 2026-12-28 12:51 IST | HO-004 acknowledged b
 CX-002 / 005 / 006 / 009 | 2026-12-28 15:02 IST | IN_PROGRESS | Verify and integrate HO-005.
 2026-12-28 15:04 IST | HO-005 accepted. Final CNN seed 37 and 17 artifact hashes verified. Loaded weights matched the checkpoint. All 29 displayed values matched CSV. Revised deck and report in reports/round2-review. Phase 4 training and Phase 5 evaluation complete. Phase 6 participant testing and Phase 7 release remain open.
 CX-002/004/005/006/007/008/009 | 2026-12-29 11:07 IST | IN_PROGRESS | HO-006, offline browser, demo, backup and release checks.
+
+CX-002/005/006/007/009 | HO-008 | IN_PROGRESS | Team authorized final-2 adoption and private backup.
+
+CX-002/005/006/007/009 | DONE for HO-008/009 | 2026-12-29 14:56 IST | HO-008 and HO-009 | Final-2 CNN seed 23, 100 fresh LibriSpeech pairs and 78 measured responses. Private reports/RoomProof_Final2_Submission.zip has 54 entries, SHA-256 4965584c092f10058b51602f521bfa791e584da68f7c16490262cb04f6ebcc63. All 27 packaged tests passed with local data. The quiet-voice case passed pitch and content swaps. Browser verified, 169 s video decoded, 30 evidence hashes and model verified. Local CPU only. First archive hash unchanged. Claude number check requested. Participant review and team submission remain open.

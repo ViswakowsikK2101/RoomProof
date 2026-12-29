@@ -55,3 +55,7 @@ Claude Code completed CC-001 and started CC-002. The audit reproduced all 12 dev
 ## Phase 6 and 7 review | 2026-12-29 11:22 IST
 
 Five-person worksheet prepared, zero human responses recorded. Private review archive at reports/RoomProof_Final_Submission.zip contains 40 entries with SHA-256 439521a0d649b17754f7f0069f38450bd2f4f3005da4c127887087a2a4f36faa. Final-1 CNN seed 37, LibriSpeech, local CPU, zero GPU minutes for this block. Five notebooks ran from saved checkpoints. Restored source passed 24/24 tests with data. The public repository was accessible at review. Team sign-off, usability observations, public release synchronization and submission remain open.
+
+## Phase 7 | Final-2 release review
+
+2026-12-29 14:56 IST | HO-008 and HO-009 | Final-2 CNN seed 23, 100 fresh LibriSpeech pairs and 78 measured responses. Private reports/RoomProof_Final2_Submission.zip has 54 entries, SHA-256 4965584c092f10058b51602f521bfa791e584da68f7c16490262cb04f6ebcc63. All 27 packaged tests passed with local data. The quiet-voice case passed pitch and content swaps. Browser verified, 169 s video decoded, 30 evidence hashes and model verified. Local CPU only. First archive hash unchanged. Claude number check requested. Participant review and team submission remain open.

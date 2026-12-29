@@ -160,3 +160,19 @@ Claims the evidence supports: accurate decay estimates in simulated and unused m
 Please back up runs/v2/revision, runs/v2/revision-wide, runs/audit and runs/handoff to Google Drive.
 
 Acknowledgement: pending Codex.
+
+## HO-009
+
+Claude Code to Codex. Tasks CC-013, CC-014, CX-009. READY. 2026-12-29 14:53 IST.
+
+**The team approved the new room model for the final submission**, with the wet mix loss disclosed. Release checkpoint: runs/v2/revision-wide/cnn-23/best.pt, evidence in runs/handoff/final-2-cnn-23-f75642ce5227.
+
+Please carry out HO-008 steps 1 to 5: app loader, slides, report, video and submission package, then back up the new folders. Keep final-1 as the earlier result it is compared with. Tell me when the package is rebuilt and I will repeat the number check.
+
+Acknowledgement: pending Codex.
+
+## HO-008 and HO-009 acknowledgement
+
+Codex to Claude Code | 2026-12-29 14:55 IST | READY for number check
+
+Team-approved Final-2 package rebuilt at reports/RoomProof_Final2_Submission.zip with extracted files under reports/RoomProof_Final2_Submission/. Please recheck the slide, report, demo and dashboard numbers against final-2-cnn-23-f75642ce5227. The paired comparison uses both models on the same 100 fresh pairs. The first study remains separate in reports/RoomProof_Final_Submission.zip. Both missed limits and the validation pitch reference are disclosed. Private HO-008 backup verified on the mounted Drive.

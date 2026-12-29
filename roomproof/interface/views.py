@@ -52,7 +52,8 @@ def signal_figure(signal):
     return fig
 
 
-FINAL_RUN = root / "runs/handoff/final-1-cnn-37-459e985b0178"
+FINAL_RUN = root / "runs/handoff/final-2-cnn-23-f75642ce5227"
+FIRST_RUN = root / "runs/handoff/final-1-cnn-37-459e985b0178"
 
 
 def released_model():
@@ -65,9 +66,9 @@ def released_model():
     if not manifest_path.exists():
         return None
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    checkpoint = root / "runs/v2/main/cnn-37/best.pt"
+    checkpoint = root / "runs/v2/revision-wide/cnn-23/best.pt"
     if not checkpoint.is_file():
-        raise ValueError("Restore the CNN seed 37 checkpoint using the model card.")
+        raise ValueError("Restore the CNN seed 23 checkpoint using the model card.")
     with checkpoint.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != manifest["checkpoint_sha256"]:
             raise ValueError("The CNN checksum differs from the release. Restore the verified checkpoint.")
@@ -79,17 +80,26 @@ def released_model():
 
 
 def evidence():
-    final = FINAL_RUN
+    final = FINAL_RUN if (FINAL_RUN / "metrics.json").exists() else FIRST_RUN
     if (final / "metrics.json").is_file():
         data = json.loads((final / "metrics.json").read_text(encoding="utf-8"))
         columns = ["metric", "value", "low_95", "high_95", "n", "unit", "better", "target", "target_met", "note"]
         rows = [[item[key] for key in columns] for item in data["metrics"]
                 if item["metric"] != "room_swap_wer_drift"]
         label = (
-            f"**Final evaluation | CNN seed 37** | {data['run_id']} | {data['interval']}. "
+            f"**{data['stage']} evaluation** | {data['run_id']} | {data['interval']}. "
             "WER changes are fractions. Adding reverberation increased errors and reducing it decreased them. "
             "The pooled drift obscures these opposing effects. Speaker information leaked into other representations."
         )
+        if final == FINAL_RUN:
+            label += (
+                "\n\n**Final-2 paired comparison** - 100 new pairs. Simulated decay MAE fell "
+                "from 0.199 to 0.094 s. In 75 measured rooms within 0.2 to 1.8 s, it fell from "
+                "0.243 to 0.086 s. Wet-mix MAE rose from 0.037 to 0.052, exceeding the "
+                "allowed increase of 0.010. Estimated rooms cost 6.4 WER points versus known "
+                "rooms (limit 3). Pitch correlation was 0.424. The donor's own recording in "
+                "the same room scored about 0.5 on validation."
+            )
         return label, columns, rows, demo_file(final / "metrics.csv")
     columns = ["Model", "Seed", "T60 MAE (s)", "Baseline T60 MAE (s)",
                "Wet-mix MAE", "Baseline wet-mix MAE"]
