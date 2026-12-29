@@ -114,53 +114,53 @@ Scope and acceptance criteria: runs/Claude_Improvement_Brief.md. The retraining 
 ## CC-009 — Correct the room estimation error
 
 - Priority: P0
-- Status: IN_PROGRESS
+- Status: DONE
 - Dependencies: CC-008
-- Evidence: Natural-ending T60 MAE 0.185 to 0.127 s on validation, three seeds. runs/audit/cc009.
-- Updated: 2026-12-29 11:47 IST
-- Next action: Decide between revision and revision-wide by RULE.md.
+- Evidence: runs/audit/cc009, runs/v2/revision-wide/decision.json. Validation T60 MAE 0.185 to 0.113 s on natural endings.
+- Updated: 2026-12-29 14:43 IST
+- Next action: None.
 
 ## CC-010 — Verify independence and room transfer
 
 - Priority: P0
-- Status: TODO
+- Status: DONE
 - Dependencies: CC-009
-- Evidence: Pending
-- Updated: 2026-12-29 11:47 IST
-- Next action: Rerun leakage with the chosen model and add checks that do not use our encoder.
+- Evidence: runs/handoff/final-2-cnn-23-f75642ce5227/leakage_matrix.csv. Room representation separates decay at 76% (was 66%). FACodec leakage unchanged. Filter check independent of the encoder: 0.095 s.
+- Updated: 2026-12-29 14:43 IST
+- Next action: None.
 
 ## CC-011 — Improve pitch and voice transfer
 
 - Priority: P0
-- Status: IN_PROGRESS
+- Status: DONE
 - Dependencies: None
-- Evidence: runs/audit/cc011
-- Updated: 2026-12-29 11:47 IST
-- Next action: Compare variants on validation pairs 0 to 39, confirm on 40 to 76.
+- Evidence: runs/audit/cc011/REPORT.md. No variant met its rule, current methods kept. Pitch tracker failure fixed.
+- Updated: 2026-12-29 14:43 IST
+- Next action: None.
 
 ## CC-012 — Caption robustness and fair comparison
 
 - Priority: P0
-- Status: TODO
+- Status: DONE
 - Dependencies: CC-011
-- Evidence: Pending
-- Updated: 2026-12-29 11:47 IST
-- Next action: Known-target rendering as preservation reference.
+- Evidence: runs/handoff/final-2-cnn-23-f75642ce5227/caption_conditions.csv and room_swap_preservation.csv. Estimated room 6.4 WER points worse than the known room, limit 3: failed.
+- Updated: 2026-12-29 14:43 IST
+- Next action: None.
 
 ## CC-013 — Freeze and evaluate once
 
 - Priority: P0
-- Status: TODO
+- Status: DONE
 - Dependencies: CC-009 to CC-012
-- Evidence: Pending
-- Updated: 2026-12-29 11:47 IST
-- Next action: Write the protocol and freeze hashes first.
+- Evidence: runs/handoff/final-2-cnn-23-f75642ce5227. 100 unused pairs, run once, frozen files unchanged. T60 0.199 to 0.094 s simulated, 0.243 to 0.086 s measured in range. Wet mix limit failed (+0.015).
+- Updated: 2026-12-29 14:43 IST
+- Next action: Team decides on release.
 
 ## CC-014 — Return the evidence to Codex
 
 - Priority: P0
-- Status: TODO
+- Status: DONE
 - Dependencies: CC-013
-- Evidence: Pending
-- Updated: 2026-12-29 11:47 IST
-- Next action: Due December 31.
+- Evidence: runs/handoff/final-2-cnn-23-f75642ce5227, HO-008.
+- Updated: 2026-12-29 14:43 IST
+- Next action: Codex acknowledges. Recheck numbers after integration.

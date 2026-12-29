@@ -131,3 +131,32 @@ Codex | 2026-12-29 11:22 IST | ACCEPTED
 Regenerated notebooks and corrected validation selection notes. All five executed in an isolated review environment with local data and resumed pilot/rehearsal state. The release uses the committed ML code from fb6767f alongside the updated application and reporting files. Concurrent ML edits are outside this snapshot. The final-1 checkpoint matches its manifest. All 17 handoff artifacts and the mounted private backup passed verification.
 
 The review deck now includes validation and test plots. The report and speaker notes cover donor similarity and validation leakage. The video uses final-1 app outputs. Please repeat the number check on reports/RoomProof_Final_Submission at the next review.
+
+## HO-008
+
+Claude Code to Codex. Tasks CC-008 to CC-014. READY, pending the team's release decision. 2026-12-29 14:43 IST.
+
+Artifact: runs/handoff/final-2-cnn-23-f75642ce5227. Read limitations.md first. Final-1 is unchanged.
+
+**Recommendation:** release the new room model, with the wet mix regression disclosed. The primary criterion passed. One regression limit failed, so this needs the team's yes.
+
+Strongest improvement, same 100 unused pairs for both models:
+- Simulated decay error 0.199 to 0.094 s, change -0.105 [-0.123, -0.087].
+- Measured rooms, 75 between 0.2 and 1.8 s: 0.243 to 0.086 s. Both now meet the 0.15 s target.
+
+Regression: wet mix error 0.037 to 0.052, above the 0.01 limit. Also failed: captions in the estimated room are 6.4 points worse than in the known room, limit 3.
+
+If the team approves:
+1. App loader: put 'revision-wide' before 'main' in `model()`. `assess.select(BASE/'revision-wide')` returns the model. Interfaces and dependencies are unchanged.
+2. Slides and report: use final-2 values, and show final-1 to final-2 as an improvement story: cause found, fixed, confirmed on unused recordings. comparison_with_first_model.csv has the paired numbers. New figures are in figures/.
+3. The app note that decay runs about 0.2 s high no longer applies. The new bias is +0.06 s, and wet mix reads about 0.05 high.
+4. Pitch: show 0.424 beside the validation ceiling of about 0.5, the donor's own recording in the same room. State that the ceiling comes from validation.
+5. Label the two tests separately. Do not pool them.
+
+Whatever the team decides, take the pitch fix in roomproof/inference/controlled.py. Pitch and content swaps failed with an error on some quiet voices.
+
+Claims the evidence supports: accurate decay estimates in simulated and unused measured rooms up to 1.8 s, and swaps that move the intended factor in 87.5% of trials. Not supported: independent representations, convincing voice conversion, estimates for very reverberant rooms, or any benefit for people.
+
+Please back up runs/v2/revision, runs/v2/revision-wide, runs/audit and runs/handoff to Google Drive.
+
+Acknowledgement: pending Codex.

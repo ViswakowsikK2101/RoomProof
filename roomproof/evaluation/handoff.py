@@ -87,7 +87,7 @@ def style(ax, title, note):
     ax.set_axisbelow(True)
 
 
-def figures(out, trials, truth, estimate, inside, leakage, ablations):
+def figures(out, trials, truth, estimate, inside, leakage, ablations, second=False):
     plt.rcParams.update({'font.family': ['Segoe UI', 'DejaVu Sans'], 'axes.labelcolor': MUTED})
     def finish(fig, name):
         fig.tight_layout()
@@ -104,7 +104,8 @@ def figures(out, trials, truth, estimate, inside, leakage, ablations):
     ax.set(xlim=(0, 2), ylim=(0, 2.4), xlabel='True decay time (s)', ylabel='Estimated decay time (s)')
     ax.grid(color=GRID, lw=.8)
     ax.legend(frameon=False, loc='lower right', labelcolor=INK)
-    style(ax, 'Estimates track decay time but run too high', f'Final test. {int((~inside).sum())} measured rooms outside the 0.2 to 1.8 s training range are not shown.')
+    style(ax, 'Estimates now follow the true decay time' if second else 'Estimates track decay time but run too high',
+          f'Final test. {int((~inside).sum())} measured rooms outside 0.2 to 1.8 s are not shown.')
     finish(fig, 'decay_estimates')
 
     names = list(dict.fromkeys(r['factor'] for r in leakage))
@@ -125,28 +126,32 @@ def figures(out, trials, truth, estimate, inside, leakage, ablations):
     finish(fig, 'leakage')
 
     fig, ax = plt.subplots(figsize=(7.4, 3.8))
-    modes = dict(cnn='CNN (selected)', gru='CNN-GRU', gru_no_consistency='CNN-GRU, no consistency', gru_no_variance='CNN-GRU, no variance')
+    modes = (dict(wide='Mixed endings, wide rooms\n(selected)', mixed='Mixed endings', first='First model') if second else
+             dict(cnn='CNN (selected)', gru='CNN-GRU', gru_no_consistency='CNN-GRU, no consistency', gru_no_variance='CNN-GRU, no variance'))
     for y, (mode, text) in enumerate(reversed(modes.items())):
         v = [r['t60_mae'] for r in ablations if r['model'] == mode]
         ax.scatter(v, [y]*3, s=60, color=BLUE, ec='white', lw=1, zorder=3)
         ax.plot([np.mean(v)]*2, [y-.25, y+.25], color=INK, lw=2)
         ax.text(np.mean(v), y+.3, f'{np.mean(v):.3f}', ha='center', color=INK, fontsize=9)
-    ax.set_yticks(range(4), list(modes.values())[::-1])
-    ax.set(xlim=(0, .16), ylim=(-.5, 3.7), xlabel='Decay time error on validation (s)')
+    ax.set_yticks(range(len(modes)), list(modes.values())[::-1])
+    ax.set(xlim=(0, .21 if second else .16), ylim=(-.5, len(modes)-.3), xlabel='Decay time error on validation (s)')
     ax.axvline(.15, color=MUTED, lw=1, ls='--')
     ax.text(.149, -.42, 'target', color=MUTED, fontsize=9, ha='right')
     ax.grid(axis='x', color=GRID, lw=.8)
-    style(ax, 'The simpler CNN had the lowest average error', 'Dots are seeds, bars are means. Validation clips end in 0.4 s of silence, unlike the test.')
+    style(ax, *(('Realistic training clips cut the error', 'Dots are seeds, bars are means. 155 whole validation recordings.') if second else
+                ('The simpler CNN had the lowest average error', 'Dots are seeds, bars are means. Validation clips end in 0.4 s of silence, unlike the test.')))
     finish(fig, 'ablations')
 
 
 def main(run):
-    freeze = json.loads((BASE/'main/freeze.json').read_text())
+    second = run.parent.parent.name == 'revision-wide'
+    freeze = json.loads((run.parent.parent/'freeze.json').read_text())
     # Only the weights and data must still match. Code may move on after the run.
-    for f in ('runs/v2/main/cnn-37/best.pt', 'runs/v2/main/data.json'):
+    for f in ((run.parent/'best.pt').relative_to(root).as_posix(), 'runs/v2/main/data.json'):
         assert sha(root/f) == freeze['sha256'][f], f'{f} changed since the freeze'
     weights = run.parent/'best.pt'
-    run_id = f'final-1-{run.parent.name}-{run.name}'
+    stage = 'final-2' if second else 'final'
+    run_id = f"final-{2 if second else 1}-{run.parent.name}-{run.name}"
     out = root/'runs/handoff'/run_id
     for name in ('examples', 'figures'):
         (out/name).mkdir(parents=True, exist_ok=True)
@@ -156,16 +161,24 @@ def main(run):
                         if p.parent.name == sha(weights)[:12])
 
     history, ablations = [], []
-    for mode in MODES:
+    if second:
+        decision = json.loads((run.parent.parent/'decision.json').read_text())
+        for name, folder in (('first', 'main'), ('mixed', 'revision'), ('wide', 'revision-wide')):
+            for seed, mae in zip(SEEDS, decision[folder]['per_seed']):
+                ablations.append(dict(model=name, seed=seed, t60_mae=mae, clips='natural validation recordings', stage='validation',
+                                      sha256=sha(BASE/f'{folder}/cnn-{seed}/best.pt')))
+                rows = json.loads((BASE/f'{folder}/cnn-{seed}/history.json').read_text())
+                history += [dict(model=name, seed=seed, **{k: v for k, v in r.items() if not isinstance(v, list)}) for r in rows]
+    for mode in () if second else MODES:
         for seed in SEEDS:
             rows = json.loads((BASE/f'main/{mode}-{seed}/history.json').read_text())
             history += [dict(model=mode, seed=seed, **{k: v for k, v in r.items() if not isinstance(v, list)}) for r in rows]
             best = min((r for r in rows if 'mae' in r), key=criterion)
             ablations.append(dict(model=mode, seed=seed, best_step=best['step'], t60_mae=best['mae'], mix_mae=best['mix_mae'],
                 t60_slope=best['t60_slope'], score=best['score'], stage='validation', sha256=sha(BASE/f'main/{mode}-{seed}/best.pt')))
-    flat = [dict(stage=stage, **{k: v for k, v in r.items() if k != 'accuracy_95'},
+    flat = [dict(stage=where, **{k: v for k, v in r.items() if k != 'accuracy_95'},
                  accuracy_low_95=r['accuracy_95'][0], accuracy_high_95=r['accuracy_95'][1])
-            for stage, rows in (('validation', independence['rows']), ('final', summary['independence']['rows'])) for r in rows]
+            for where, rows in (('validation', independence['rows']), (stage, summary['independence']['rows'])) for r in rows]
     trials_rows = []
     for i, t in enumerate(trials):
         for r in t['metrics']:
@@ -179,25 +192,25 @@ def main(run):
     table(out/'ablations.csv', ablations)
     table(out/'leakage_matrix.csv', flat)
     table(out/'intervention_results.csv', trials_rows)
-    (out/'metrics.json').write_text(json.dumps(dict(stage='final', run_id=run_id, interval='95% bootstrap over pairs, ignores repeated speakers',
+    (out/'metrics.json').write_text(json.dumps(dict(stage=stage, run_id=run_id, interval='95% bootstrap over pairs, ignores repeated speakers',
         metrics=metrics, leakage=flat, mig_sap=dict(validation=independence['gaps'], final=summary['independence']['gaps']),
         swap=summary['swap']), indent=2))
     (out/'environment.json').write_text(json.dumps(dict(python=platform.python_version(), platform=platform.platform(), device='cpu', gpu_minutes=0,
         packages={p: version(p) for p in ('torch', 'torchaudio', 'numpy', 'scipy', 'scikit-learn', 'transformers', 'speechbrain', 'pyworld', 'pystoi', 'jiwer')}), indent=2))
     for p in run.glob('*.wav'):
         shutil.copy2(p, out/'examples')
-    (out/'examples/README.md').write_text(f"Pair 0 of the final test, the first pair and not a chosen one. Source {trials[0]['pair'][0]}, donor {trials[0]['pair'][1]} "
+    (out/'examples/README.md').write_text(f"Pair 0 of this test, the first pair and not a chosen one. Source {trials[0]['pair'][0]}, donor {trials[0]['pair'][1]} "
         "(LibriSpeech test-clean, CC BY 4.0). control.wav is the source in its own room. The other files each swap one factor.\n", encoding='utf-8')
-    figures(out/'figures', trials, truth, estimate, inside, independence['rows'], ablations)
+    figures(out/'figures', trials, truth, estimate, inside, independence['rows'], ablations, second)
     if not (out/'limitations.md').exists():
         print('limitations.md still has to be written')
     data = json.loads((BASE/'main/data.json').read_text())
-    (out/'model_manifest.json').write_text(json.dumps(dict(run_id=run_id, stage='final', created=datetime.now().strftime('%Y-%m-%d %H:%M IST'),
-        checkpoint=weights.relative_to(root).as_posix(), checkpoint_sha256=sha(weights), architecture='RoomEncoder (cnn)', seed=37,
-        load="assess.select(experiment.BASE/'main') returns (model, path)", input='batched mono 16 kHz float waveform', output='[T60 seconds, wet mix 0-1]',
+    (out/'model_manifest.json').write_text(json.dumps(dict(run_id=run_id, stage=stage, created=datetime.now().strftime('%Y-%m-%d %H:%M IST'),
+        checkpoint=weights.relative_to(root).as_posix(), checkpoint_sha256=sha(weights), architecture='RoomEncoder (cnn)', seed=int(run.parent.name.split('-')[1]),
+        load=f"assess.select(experiment.BASE/'{run.parent.parent.name}') returns (model, path)", input='batched mono 16 kHz float waveform', output='[T60 seconds, wet mix 0-1]',
         selection=freeze['rule'], frozen=freeze['frozen'], pretrained='FACodec V2, frozen',
         dataset=dict(train=f"LibriSpeech train-clean-100 subset, {len(data['train'])} clips, 27 speakers", validation=f"LibriSpeech dev-clean subset, {len(data['val'])} clips, 40 speakers",
-                     evaluation='LibriSpeech test-clean, 100 reserved pairs, and 100 measured room responses', manifest_sha256=sha(BASE/'main/data.json')),
+                     evaluation=f"LibriSpeech test-clean, 100 {'previously unused' if second else 'reserved'} pairs, and {len(inside)} measured room responses", manifest_sha256=sha(BASE/'main/data.json')),
         files={p.relative_to(out).as_posix(): sha(p) for p in sorted(out.rglob('*')) if p.is_file() and p.name != 'model_manifest.json'}), indent=2))
     for r in metrics:
         print(f"{r['metric']:40}{r['value']:8.3f} [{r['low_95']:.3f}, {r['high_95']:.3f}] n={r['n']:3} {r['target'] or '':8} {'' if r['target_met'] is None else 'MET' if r['target_met'] else 'MISSED'}")
