@@ -104,6 +104,28 @@ def pitch_corr(x, donor):
     return float(np.corrcoef(*tracks)[0, 1])
 
 
+def pitch_follow(source, donor, output):
+    """Time-locked pitch transfer: (correlation, share of the source's voiced frames kept).
+
+    The donor contour is mapped onto the source's voiced frames, as the swap defines it, and
+    compared with the output frame by frame. pitch_corr misaligns when voiced frames get lost.
+    """
+    from roomproof.inference.controlled import analyze
+    f0, d, g = (analyze(w)[1] for w in (source, donor, output))
+    n = min(len(f0), len(g))
+    f0, g, d = f0[:n], g[:n], np.log(d[d > 0])
+    voiced = f0 > 0
+    if voiced.sum() < 5 or len(d) < 5:
+        return None, None
+    goal = np.zeros(n)
+    goal[voiced] = np.interp(np.linspace(0, len(d)-1, voiced.sum()), np.arange(len(d)), d)
+    both = voiced & (g > 0)
+    kept = float(both.sum()/voiced.sum())
+    if both.sum() < 5 or goal[both].std() < 1e-6 or np.log(g[both]).std() < 1e-6:
+        return None, kept
+    return float(np.corrcoef(goal[both], np.log(g[both]))[0, 1]), kept
+
+
 def swap_consistency(closeness, swapped):
     """Share of factors that ended up on the intended side of a swap.
 

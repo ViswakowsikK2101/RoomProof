@@ -154,7 +154,7 @@ Scope and acceptance criteria: runs/Claude_Improvement_Brief.md. The retraining 
 - Dependencies: CC-009 to CC-012
 - Evidence: runs/handoff/final-2-cnn-23-f75642ce5227. 100 unused pairs, run once, frozen files unchanged. T60 0.199 to 0.094 s simulated, 0.243 to 0.086 s measured in range. Wet mix limit failed (+0.015).
 - Updated: 2026-12-29 14:43 IST
-- Next action: Team decides on release.
+- Next action: None. The team approved release on 2026-12-29, recorded in HO-009.
 
 ## CC-014 — Return the evidence to Codex
 
@@ -164,3 +164,12 @@ Scope and acceptance criteria: runs/Claude_Improvement_Brief.md. The retraining 
 - Evidence: runs/handoff/final-2-cnn-23-f75642ce5227, HO-008.
 - Updated: 2026-12-29 14:43 IST
 - Next action: Codex acknowledges. Recheck numbers after integration.
+
+## CC-015 — Diagnose the pitch and speaker preservation targets
+
+- Priority: P1
+- Status: DONE
+- Dependencies: CC-013
+- Evidence: runs/audit/cc015, runs/handoff/final-2-supplement. Matched-room speaker similarity 0.983, time-locked pitch 0.951 dry and 0.759 after the room, controls 0.10 to 0.16. Original targets remain missed.
+- Updated: 2026-12-29 15:03 IST
+- Next action: Check the slides again after Codex adds the scores. The Final2 package passed its number check.

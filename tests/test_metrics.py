@@ -53,3 +53,12 @@ class Metrics(unittest.TestCase):
         self.assertGreater(gap['t60']['mig'], .7)
         self.assertGreater(gap['t60']['sap'], .7)
         self.assertIsNone(gap['content']['mig'])
+
+    def test_pitch_follow(self):
+        from roomproof.inference.controlled import transfer_pitch
+        def voice(start, end):
+            phase = 2*torch.pi*torch.cumsum(torch.linspace(start, end, 24000), 0)/16000
+            return sum(torch.sin(k*phase)/k for k in range(1, 9))
+        falling, rising = voice(180, 130), voice(200, 280)
+        self.assertGreater(m.pitch_follow(falling, rising, transfer_pitch(falling, rising))[0], .95)
+        self.assertLess(m.pitch_follow(falling, rising, falling)[0], 0)
