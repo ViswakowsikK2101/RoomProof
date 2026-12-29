@@ -173,3 +173,5 @@ Scope and acceptance criteria: runs/Claude_Improvement_Brief.md. The retraining 
 - Evidence: runs/audit/cc015, runs/handoff/final-2-supplement. Matched-room speaker similarity 0.983, time-locked pitch 0.951 dry and 0.759 after the room, controls 0.10 to 0.16. Original targets remain missed.
 - Updated: 2026-12-29 15:03 IST
 - Next action: Check the slides again after Codex adds the scores. The Final2 package passed its number check.
+
+- 2026-12-29 15:09 IST: package recheck passed for all numbers. Source_Code.zip is out of date, reported in HO-011.
