@@ -91,3 +91,9 @@ Open for December 29 onwards:
 2. Codex: back up runs/v2/main, runs/handoff and runs/independence to Google Drive. They exist only on the local computer.
 3. Codex: acknowledge HO-005 and HO-006, integrate the final results and regenerate the notebooks.
 4. Claude Code: final number check after item 3, January 1 to 2.
+
+## Progress | 2026-12-29 11:08 IST
+
+- Final number check passed for the current slides, report and Evaluation tab. Gaps sent to Codex in HO-007. Repeat the check if those materials change.
+- HO-005 was accepted by Codex (recorded in PHASES.md). HO-006 and the Drive backup are still open.
+- Retraining is still on hold for the team's decision.

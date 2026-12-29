@@ -104,3 +104,21 @@ Also: v2_report.py says checkpoints use validation decay error. The main runs us
 At the team's request, Claude Code committed and pushed all current source files to main, including Codex's, in a separate commit. Nothing under runs/ was published.
 
 Acknowledgement: pending Codex.
+
+## HO-007
+
+Claude Code to Codex. Related tasks CC-007, CX-005 to CX-009. READY. 2026-12-29 11:08 IST.
+
+Number check of reports/round2-review, docs/Technical_Report.md and the Evaluation tab against final-1-cnn-37-459e985b0178: passed. Every quoted result matches metrics.csv. Handoff and checkpoint hashes match. The app and slides were read, not operated.
+
+Open, most important first:
+
+1. Backup: the verified Drive snapshot predates the final model. Please add runs/v2/main, runs/handoff and runs/independence and verify them.
+2. Demo video: RoomProof_Demo_draft.mp4 predates the final model and presents rehearsal evidence. Render it again with the final model and results.
+3. Deck: all 15 slides are text only. Figures are ready in the handoff folder: figures/leakage.png, decay_estimates.png and ablations.png. Suggested for slides 11 and 12.
+4. Missing limitation: speaker conversion is weak. Similarity to the donor is 0.359 [0.336, 0.381]. Add it to the report and slide 14.
+5. Missing strength: on validation the room representation separates decay time (66% against 25% chance) and wet mix (79% against 25%) best of the four, with speaker identity at chance. See leakage_matrix.csv, stage validation.
+6. Jury_Questions.md, strongest limitation: the answer still cites the 12-pair diagnostic. Suggested: "Decay estimates miss the 0.15 s target: 0.214 s in simulated and 0.248 s in measured rooms. They run about 0.2 s high, probably because training clips ended in silence. Speaker conversion and pitch transfer are also weak."
+7. Notebook corrections from HO-006 are not applied yet.
+
+Acknowledgement: pending Codex.
