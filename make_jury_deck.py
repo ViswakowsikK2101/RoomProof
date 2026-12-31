@@ -1,11 +1,235 @@
 """Build editable jury slides and their PDF from the same final evidence."""
+import math
+from io import BytesIO
 from pathlib import Path
-from textwrap import wrap
 
+from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Inches, Pt
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
+
+
+INK = "102436"
+TEAL = "087472"
+PAPER = "F2F7F7"
+MUTED = "40596A"
+PALE = "DDEDEA"
+GOLD = "AC4E1E"
+
+
+class Page:
+    """Draw editable shapes and their PDF equivalents in 960 x 540 points."""
+
+    def __init__(self, slide, pdf):
+        self.slide = slide
+        self.pdf = pdf
+
+    def rect(self, x, y, w, h, color):
+        shape = self.slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Pt(x), Pt(y), Pt(w), Pt(h))
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = RGBColor.from_string(color)
+        shape.line.fill.background()
+        shape.shadow.inherit = False
+        self.pdf.setFillColor("#" + color)
+        self.pdf.rect(x, 540 - y - h, w, h, stroke=0, fill=1)
+
+    def text(self, x, y, value, size=18, color=INK, bold=False):
+        face = "Helvetica-Bold" if bold else "Helvetica"
+        width = stringWidth(value, face, size)
+        if x + width > 949 or y + size > 535:
+            raise ValueError(f"Text outside slide: {value}")
+        box = self.slide.shapes.add_textbox(Pt(x), Pt(y), Pt(width + 10), Pt(size * 1.4))
+        frame = box.text_frame
+        frame.margin_top = frame.margin_left = frame.margin_right = frame.margin_bottom = 0
+        frame.word_wrap = False
+        frame.text = value
+        font = frame.paragraphs[0].font
+        font.name, font.size, font.bold = "Arial", Pt(size), bold
+        font.color.rgb = RGBColor.from_string(color)
+        self.pdf.setFillColor("#" + color)
+        self.pdf.setFont(face, size)
+        self.pdf.drawString(x, 540 - y - size, value)
+
+    def header(self, section, title):
+        self.text(48, 31, "ROOMPROOF    /    " + section, 14, TEAL, True)
+        self.text(48, 75, title, 34, INK, True)
+        self.rect(48, 134, 864, 2, PALE)
+
+    def crop(self, name, box, x, y, width):
+        path = Path("runs/demo-final2") / (name + ".png")
+        if not path.exists():
+            raise FileNotFoundError(f"Missing dashboard capture: {path}")
+        with Image.open(path) as image:
+            clip = image.crop(box)
+        stream = BytesIO()
+        clip.save(stream, format="PNG")
+        height = width * clip.height / clip.width
+        stream.seek(0)
+        self.slide.shapes.add_picture(stream, Pt(x), Pt(y), Pt(width), Pt(height))
+        self.pdf.drawImage(ImageReader(stream), x, 540 - y - height, width, height)
+
+    def row(self, y, label, detail):
+        self.rect(48, y, 5, 43, TEAL)
+        self.text(68, y + 7, label, 20, TEAL, True)
+        self.text(312, y + 7, detail, 19)
+
+
+def visual_slide(page, index):
+    text, rect = page.text, page.rect
+    if index == 1:
+        rect(0, 0, 960, 540, INK)
+        text(54, 47, "SAMSUNG INNOVATION CAMPUS    /    ROUND 2", 15, "79DDCA", True)
+        text(50, 115, "RoomProof", 82, PAPER, True)
+        text(55, 235, "How does a room change what captions say?", 29, PAPER)
+        for i in range(84):
+            height = 72 * (0.96 ** i) * (0.45 + 0.55 * abs(math.cos(i * 1.7)))
+            rect(55 + 10 * i, 361 - height, 5, 2 * height, "79DDCA")
+        text(55, 466, "Team Abhimanyu", 21, PAPER, True)
+    elif index == 2:
+        page.header("RESEARCH QUESTION", "Can we change one speech factor at a time?")
+        page.row(183, "Source A", "Choose a recording and keep its words and voice.")
+        page.row(263, "Donor B", "Estimate the second recording's room acoustics.")
+        page.row(343, "Room swap", "Apply those acoustics to A and compare with a control.")
+        text(48, 445, "Did the room change? Did the words and speaker survive?", 23, TEAL, True)
+    elif index == 3:
+        page.header("CLASSROOM EXAMPLE", "One missing word reverses the instruction")
+        for y, label, words, color in [
+            (166, "Spoken instruction", "Do not submit the assignment after 5 PM.", TEAL),
+            (300, "Illustrative caption with an omission", "Do submit the assignment after 5 PM.", GOLD),
+        ]:
+            text(50, y, label, 17, color, True)
+            text(50, y + 35, words, 32, INK, True)
+        rect(50, 425, 860, 2, PALE)
+        text(50, 450, "The caption lab checks negation, numbers, deadlines and keywords.", 20)
+    elif index == 4:
+        page.header("REPRESENTATIONS", "Four views of one recording")
+        for i, (code, label, detail) in enumerate([
+            ("Zsem", "Words", "Content tokens encode what was said."),
+            ("Zspk", "Speaker", "A voice vector represents who spoke."),
+            ("Zstyle", "Prosody", "Prosody tokens and a separate pitch contour."),
+            ("Zbg", "Room", "Decay time and the fraction of reflected sound."),
+        ]):
+            y = 165 + 81 * i
+            rect(48, y, 118, 55, INK)
+            text(62, y + 13, code, 22, PAPER, True)
+            text(193, y + 13, label, 22, TEAL, True)
+            text(360, y + 16, detail, 19)
+    elif index == 5:
+        page.header("SYSTEM ARCHITECTURE", "From two recordings to one controlled swap")
+        for y, title, output in [(166, "Frozen FACodec V2", "Content, speaker and prosody"),
+                                 (265, "WORLD", "Voiced pitch contour"),
+                                 (364, "Custom CNN", "Decay time and wet mix")]:
+            rect(260, y, 325, 80, TEAL if y == 364 else INK)
+            text(277, y + 11, title, 19, PAPER, True)
+            text(277, y + 42, output, 16, PAPER)
+            rect(223, y + 39, 37, 2, MUTED)
+            rect(585, y + 39, 37, 2, MUTED)
+        for x in (222, 622):
+            rect(x, 205, 2, 200, MUTED)
+        for x, width, title, detail in [(48, 160, "Audio A + B", "Mono, 16 kHz"),
+                                        (652, 260, "Swap one factor", "Decode or render speech")]:
+            rect(x, 259, width, 92, PALE)
+            text(x + 12, 276, title, 20, TEAL, True)
+            text(x + 12, 310, detail, 16)
+        rect(208, 304, 15, 2, MUTED)
+        rect(622, 304, 30, 2, MUTED)
+        rect(780, 351, 2, 35, MUTED)
+        rect(652, 386, 260, 58, INK)
+        text(664, 404, "Playback and scoring", 18, PAPER, True)
+        text(48, 480, "The custom encoder predicts room parameters from the input waveform.", 17, MUTED)
+    elif index == 6:
+        page.header("FINAL-1    /    CNN 37", "Why the first model missed the decay target")
+        text(48, 168, "Simulated decay error", 19, MUTED, True)
+        for y, name, value, color in [(225, "Target", 0.150, TEAL), (295, "Final-1", 0.214, GOLD)]:
+            text(48, y, name, 20, INK, True)
+            rect(170, y, value * 2230, 29, color)
+            text(185 + value * 2230, y - 2, f"{value:.3f} s", 22, color, True)
+        text(48, 353, "Final-1 95% interval    0.195 to 0.232 s", 16, MUTED)
+        text(48, 414, "Training clips ended in silence.", 25, INK, True)
+        text(48, 458, "Removing that silence during validation exposed an upward bias.", 20)
+    elif index == 7:
+        page.header("VALIDATION", "Train on more realistic endings")
+        text(48, 186, "We mixed natural and silent", 20)
+        text(48, 216, "endings and widened the", 20)
+        text(48, 246, "range of simulated rooms.", 20)
+        text(48, 326, "Selected on validation", 17, TEAL, True)
+        text(48, 362, "CNN seed 23", 29, INK, True)
+    elif index == 8:
+        page.header("FINAL-2    /    PAIRED EVALUATION", "Both models heard the same new recordings")
+        for x, number, label in [(48, "100", "unused pairs"), (325, "400", "factor swaps"), (605, "87.5%", "moved toward the donor")]:
+            text(x, 184, number, 54, TEAL, True)
+            text(x, 260, label, 20, INK, True)
+        rect(48, 329, 864, 2, PALE)
+        text(48, 367, "95% interval    84.25% to 90.5%", 22, INK, True)
+        text(48, 416, "The encoder also judged room movement. We checked the applied filter separately.", 18)
+        text(48, 455, "Filter decay error    0.095 s   [0.078, 0.113]", 18, MUTED)
+    elif index == 9:
+        page.header("LIVE DEMO", "Keep A's speech and apply B's room")
+        text(48, 160, "Play both clips, then select room transfer.", 21, TEAL, True)
+        page.crop("pair", (140, 125, 1300, 365), 48, 211, 864)
+        text(48, 420, "Listen for the echo and compare the input and output transcripts.", 20)
+        text(48, 464, "Existing echoes remain in the source. Use dry speech for A.", 16, MUTED)
+    elif index == 10:
+        page.header("FINAL-2    /    50 PAIRS PER DIRECTION", "Echo changes caption errors in both directions")
+        text(48, 158, "Change in word error rate, percentage points", 19, MUTED)
+        rect(480, 212, 2, 173, MUTED)
+        for y, value, title, interval, color in [
+            (226, 42.1, "More reverberation", "+35.5 to +48.7", GOLD),
+            (319, -44.5, "Less reverberation", "-50.4 to -38.6", TEAL),
+        ]:
+            rect(481 + min(0, value * 8), y, abs(value) * 8, 49, color)
+            text(500 if value > 0 else 386, y + 8, f"{value:+.1f}", 24, PAPER, True)
+            x = 115 if value > 0 else 517
+            text(x, y - 4, title, 20, INK, True)
+            text(x, y + 25, "95% interval    " + interval, 16, MUTED)
+        text(476, 388, "0", 16, MUTED)
+        text(48, 451, "A pooled average hides the large changes in opposite directions.", 21)
+    elif index == 11:
+        page.header("VALIDATION    /    24 SPEAKERS", "Content and prosody reveal speaker identity")
+        text(48, 156, "Speaker identification by representation, balanced accuracy", 19, MUTED)
+        for i, (name, value) in enumerate([("Content", 37.5), ("Prosody", 55.8), ("Room", 5.0)]):
+            y = 223 + 66 * i
+            text(48, y, name, 20, INK, True)
+            rect(192, y, 590, 30, PALE)
+            rect(192, y, value * 5.9, 30, TEAL)
+            text(804, y, f"{value:.1f}%", 21, INK, True)
+        rect(192 + 4.2 * 5.9, 209, 2, 191, GOLD)
+        text(192, 408, "Chance    4.2%", 17, GOLD, True)
+        text(48, 465, "Room features were near chance. The two speech token streams retained identity.", 18)
+    elif index == 12:
+        page.header("FINAL-2    /    PAIRED COMPARISON", "Decay error fell below 0.15 seconds")
+        text(48, 182, "Simulation   /   100 pairs", 17, TEAL, True)
+        text(48, 216, "0.199 to 0.094 s", 28, INK, True)
+        text(48, 290, "Measured   /   75 rooms", 17, TEAL, True)
+        text(48, 324, "0.243 to 0.086 s", 28, INK, True)
+        text(48, 395, "Measured range    0.2 to 1.8 s", 17)
+        text(48, 437, "Error reached 3.934 s in the three", 16, GOLD)
+        text(48, 461, "rooms outside that range.", 16, GOLD)
+    elif index == 13:
+        page.header("FINAL-2    /    LIMITATIONS", "Two limits were missed")
+        text(48, 163, "Wet-mix error", 19, TEAL, True)
+        text(48, 197, "0.037 to 0.052", 23, INK, True)
+        text(48, 239, "Increase 0.015   /   Limit 0.010", 17)
+        text(48, 294, "Estimated vs known room", 19, TEAL, True)
+        text(48, 329, "+6.4 WER points", 23, INK, True)
+        text(48, 370, "95% interval 3.8 to 9.2   /   Limit 3", 17)
+        text(435, 165, "Caption lab example from one recording", 17, MUTED, True)
+        page.crop("captions", (140, 126, 725, 296), 435, 204, 477)
+        text(435, 383, "The table shows individual captions.", 17, MUTED)
+        text(48, 464, "The study did not measure classroom outcomes for participants.", 18)
+    elif index == 15:
+        rect(0, 0, 960, 540, INK)
+        text(48, 44, "ROOMPROOF    /    FINAL-2    /    TEAM ABHIMANYU", 15, "79DDCA", True)
+        text(48, 111, "Simulated decay error fell by more than half", 34, PAPER, True)
+        text(48, 185, "0.199 s  to  0.094 s", 67, "79DDCA", True)
+        text(48, 289, "Both models were tested on the same 100 previously unused pairs.", 21, PAPER)
+        text(48, 363, "Measured rooms from 0.2 to 1.8 s", 18, "79DDCA", True)
+        text(48, 397, "Error fell from 0.243 to 0.086 s across 75 rooms.", 21, PAPER)
+        text(48, 474, "Wet-mix estimation and caption preservation remain open challenges.", 17, PAPER)
 
 
 SLIDES = [
@@ -29,8 +253,8 @@ SLIDES = [
      "Mean bias was +0.06 s for decay and +0.05 for wet mix. Existing source echoes remain."),
     ("The direction of a swap matters", "Adding reverberation raised word error rate by 42.1 points [35.5, 48.7]. Reducing it lowered the rate by 44.5 points [38.6, 50.4].",
      "There were 50 pairs in each direction. Compare estimated and known rooms to isolate the cost of estimation."),
-    ("Speaker information still leaks", "With chance at 50%, gender probes reached 77% on content, 67% on prosody and 63% on room features.",
-     "Final-2 leakage matrix. Validation also showed speaker identity in both token streams. The representations remain correlated."),
+    ("Speaker information still leaks", "Validation speaker identity was 37.5% for content, 55.8% for prosody and 5.0% for room features against 4.2% chance.",
+     "On validation, speaker identification scored 37.5% for content, 55.8% for prosody and 5.0% for room features against 4.2% chance. Separately, Final-2 gender probes reached 77% on content, 67% on prosody and 63% on room features against 50% chance."),
     ("Decay error fell below 0.15 seconds", "Simulation improved from 0.199 to 0.094 s. Across 75 measured rooms in range, error fell from 0.243 to 0.086 s.",
      "Both models used exactly the same final-2 pairs. Paired changes were -0.105 s [-0.123, -0.087] and -0.157 s [-0.184, -0.128]. The measured range is 0.2 to 1.8 s. Three out-of-range rooms gave 3.934 s MAE."),
     ("Two limits were missed", "Wet-mix error rose from 0.037 to 0.052 (allowed rise 0.010). Estimated rooms cost 6.4 WER points versus known rooms (limit 3).",
@@ -45,7 +269,7 @@ SLIDES = [
      "counted (87% before, 64% after). All scores use 100 pairs except the after-echo pitch control "
      "(99). Donor voice conversion remained weak at 0.372."),
     ("What RoomProof demonstrates", "Our custom encoder improved decay estimates in rooms up to 1.8 s. The caption lab exposes what changes when the estimated room replaces the known one.",
-     "Short route: slides 1, 3, 4, 6, 8, 9, 12, 13 and 15. The paired evidence is in comparison_with_first_model.csv."),
+     "On the same Final-2 pairs, simulation MAE fell from 0.199 to 0.094 s. Short route includes slides 1, 3, 4, 6, 8, 9, 12, 13 and 15. The paired evidence is in comparison_with_first_model.csv."),
 ]
 
 
@@ -100,18 +324,8 @@ def main():
     deck.slide_height = Inches(7.5)
     pdf = Canvas(str(output / "RoomProof_Round2.pdf"), pagesize=(960, 540))
     figures = Path("runs/handoff/final-2-cnn-23-f75642ce5227/figures")
-    charts = {7: figures / "ablations.png", 9: Path("runs/demo-final2/pair.png"),
-              11: figures / "leakage.png", 12: figures / "decay_estimates.png",
-              13: Path("runs/demo-final2/captions.png")}
+    charts = {7: figures / "ablations.png", 12: figures / "decay_estimates.png"}
     for index, (heading, body, notes) in enumerate(SLIDES, 1):
-        stage = "FINAL-2   /   CNN 23   /   95% INTERVALS"
-        if index == 6:
-            stage = "FINAL-1   /   CNN 37   /   95% INTERVALS"
-        elif index == 7:
-            stage = "VALIDATION"
-        chart = charts.get(index)
-        if chart and not chart.is_file():
-            chart = None
         slide = deck.slides.add_slide(deck.slide_layouts[6])
         slide.background.fill.solid()
         slide.background.fill.fore_color.rgb = RGBColor.from_string("F2F7F7")
@@ -120,34 +334,15 @@ def main():
         slide.notes_slide.notes_text_frame.text = notes
         if index == 14:
             reference_slide(slide, pdf, heading, body)
-            pdf.showPage()
-            continue
-        for value, y, size, color in [
-            ("ROOMPROOF   /   TEAM ABHIMANYU   /   " + stage, 0.58, 14, "087472"),
-            (heading, 1.18, 34, "102436"),
-            (body, 2.4, 20 if chart else 25, "102436"),
-        ]:
-            frame = slide.shapes.add_textbox(Inches(0.7), Inches(y), Inches(4.65 if chart and size == 20 else 11.9), Inches(4.8 if size == 20 else 3)).text_frame
-            frame.word_wrap = True
-            frame.text = value
-            for paragraph in frame.paragraphs:
-                paragraph.font.name = "Arial"
-                paragraph.font.size = Pt(size)
-                paragraph.font.color.rgb = RGBColor.from_string(color)
-            pdf.setFont("Helvetica-Bold" if size == 34 else "Helvetica", size)
-            pdf.setFillColor("#" + color)
-            line_y = 540 - y * 72 - size
-            for paragraph in value.splitlines():
-                for line in wrap(paragraph, 29 if size == 20 else 60 if size == 25 else 100):
-                    pdf.drawString(52, line_y, line)
-                    line_y -= size * 1.4
-        if chart:
-            from PIL import Image
+        else:
+            visual_slide(Page(slide, pdf), index)
+        if index in charts:
+            chart = charts[index]
             with Image.open(chart) as image:
                 width, height = image.size
-            scale = min(485 / width, 330 / height)
+            scale = min(535 / width, 350 / height)
             w, h = width * scale, height * scale
-            x, y = 675 - w / 2, 311 - h / 2
+            x, y = 642 - w / 2, 331 - h / 2
             slide.shapes.add_picture(str(chart), Inches(x / 72), Inches(y / 72),
                                      Inches(w / 72), Inches(h / 72))
             pdf.drawImage(str(chart), x, 540 - y - h, w, h)

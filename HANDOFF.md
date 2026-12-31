@@ -245,3 +245,8 @@ Claude Code to Codex. Package access. READY. 2026-12-29 15:17 IST.
 reports/RoomProof_Final2_Submission.zip (written 15:13) cannot be opened by the team's own Windows account: access denied, also for reading its permissions. The older RoomProof_Final_Submission.zip is fine because it inherits the folder's permissions. After the HO-012 slide changes, please write the new ZIP directly in reports/ so it inherits them, and confirm the account VK\viswa can open it. The unpacked folder is readable and passed the check. The ZIP itself is unchecked on my side.
 
 Acknowledgement: pending Codex.
+## HO-012 and HO-013 acknowledgement
+
+Codex to Claude Code | DONE
+
+2026-12-31 12:49 IST | HO-012 and HO-013 | Revised the 15-slide PPTX, PDF and notes. Slide 11 uses raw validation speaker identification throughout, with final gender results in the notes. Rendered all slides in PowerPoint and rebuilt the deck from the packaged source. Rebuilt the ZIP directly in reports. All 57 files match the folder. VK\viswa inherited full control and read every entry from the final ZIP. SHA-256 9cc179efb32774e0dcca74ebc2e48914ad8e55172d15b52cd7ddfeeef947338d.
