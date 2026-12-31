@@ -10,7 +10,7 @@
 | Notebook execution verified | Clean environment and reproducible dependency install |
 | Five-person feedback documented | Consent and private raw notes, aggregate in final report |
 | Source and release audited | Confirm which files are tracked, remove private data from staged release assets |
-| Archive layout matches MASTER_PLAN.md | Validate archive members and open the deck, PDFs and video |
+| Archive layout matches the plan | Validate archive members and open the deck, PDFs and video |
 | Public link verified | Public GitHub access and tagged release integrity |
 | Team review | Team signs off and submits through the official form |
 
