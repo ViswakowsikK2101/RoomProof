@@ -31,8 +31,8 @@ From December 28 to 31, 2026, these assistants wrote most of the code and docume
 
 ## Synthetic media
 
-- The demo video is narrated by a computer voice (Microsoft Zira). The video says so on screen.
-- The examples contain real LibriSpeech recordings changed by RoomProof. No participant voices were recorded.
+- The demo video uses computer voices (Kokoro, Apache 2.0) for the narration and both example recordings. The video says so on screen. The echo in recording B was measured in a real room.
+- The audio examples contain real LibriSpeech recordings changed by RoomProof. All reported test results use human speech. No participant voices were recorded.
 
 ## How the results were kept honest
 

@@ -60,7 +60,7 @@ class Page:
         self.rect(48, 134, 864, 2, PALE)
 
     def crop(self, name, box, x, y, width):
-        path = Path("runs/demo-final2") / (name + ".png")
+        path = Path("runs/demo-voice/shots") / (name + ".png")
         if not path.exists():
             raise FileNotFoundError(f"Missing dashboard capture: {path}")
         with Image.open(path) as image:
@@ -172,7 +172,7 @@ def visual_slide(page, index):
     elif index == 9:
         page.header("LIVE DEMO", "Keep A's speech and apply B's room")
         text(48, 160, "Play both clips, then select room transfer.", 21, TEAL, True)
-        page.crop("pair", (140, 125, 1300, 365), 48, 211, 864)
+        page.crop("pair", (140, 180, 1600, 475), 48, 211, 864)
         text(48, 420, "Listen for the echo and compare the input and output transcripts.", 20)
         text(48, 464, "Existing echoes remain in the source. Use dry speech for A.", 16, MUTED)
     elif index == 10:
@@ -220,7 +220,7 @@ def visual_slide(page, index):
         text(48, 329, "+6.4 WER points", 23, INK, True)
         text(48, 370, "95% interval 3.8 to 9.2   /   Limit 3", 17)
         text(435, 165, "Caption lab example from one recording", 17, MUTED, True)
-        page.crop("captions", (140, 126, 725, 296), 435, 204, 477)
+        page.crop("captions", (160, 110, 1170, 470), 435, 204, 477)
         text(435, 383, "The table shows individual captions.", 17, MUTED)
         text(48, 464, "The study did not measure classroom outcomes for participants.", 18)
     elif index == 15:
