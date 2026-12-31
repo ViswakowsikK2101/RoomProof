@@ -88,7 +88,9 @@ def visual_slide(page, index):
         for i in range(84):
             height = 72 * (0.96 ** i) * (0.45 + 0.55 * abs(math.cos(i * 1.7)))
             rect(55 + 10 * i, 361 - height, 5, 2 * height, "79DDCA")
-        text(55, 466, "Team Abhimanyu", 21, PAPER, True)
+        text(55, 442, "Team Abhimanyu", 21, PAPER, True)
+        text(55, 474, "Karthick Raja K    /    Prasanna R D    /    Viswakowsik K", 17, PAPER)
+        text(55, 501, "Christ (Deemed to be University), Bangalore Kengeri Campus", 15, "79DDCA")
     elif index == 2:
         page.header("RESEARCH QUESTION", "Can we change one speech factor at a time?")
         page.row(183, "Source A", "Choose a recording and keep its words and voice.")

@@ -48,7 +48,7 @@ SCENES = [
       "Voice conversion to a donor is weak: 0.37", "Representations still share speaker information"],
      "What still falls short", "We report the misses as well as the gains.",
      "Some things still fall short. The estimate of how strong the echo is got slightly worse. Turning one voice into another is still weak. And the representations are not fully independent.", None),
-    ("overview", "RoomProof", "Code, results and limits are in our public repository.",
+    ("overview", "RoomProof", "Karthick Raja K\nPrasanna R D\nViswakowsik K\nChrist (Deemed to be University), Bangalore Kengeri Campus",
      "RoomProof changes one part of speech at a time, and measures what survives. The code, the results and the limits are all in our public repository. Thank you.", None),
 ]
 

@@ -1,5 +1,7 @@
 # RoomProof technical report
 
+Karthick Raja K, Prasanna R D, Viswakowsik K. Christ (Deemed to be University), Bangalore Kengeri Campus.
+
 Team Abhimanyu · Samsung Innovation Campus Round 2 · Final-2 | CNN seed 23
 
 ## Objective

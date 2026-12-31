@@ -2,7 +2,10 @@
 
 **How does a room change what captions say?** One lost word can turn "Do not submit the assignment after 5 PM" into the opposite instruction. RoomProof splits a speech recording into words, speaker, prosody and room, changes one of them at a time, and measures what survives.
 
-Team Abhimanyu | Samsung Innovation Campus AI Hackathon 2026-27, Round 2
+**Team Abhimanyu:** Karthick Raja K, Prasanna R D, Viswakowsik K  
+Christ (Deemed to be University), Bangalore Kengeri Campus
+
+Samsung Innovation Campus AI Hackathon 2026-27, Round 2
 
 ## Submission
 
