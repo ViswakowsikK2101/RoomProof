@@ -92,7 +92,7 @@ Seeds 11 and 37 work the same way. In parallel, all three took about 25 minutes 
 | `experiment.py`, `assess.py` | Training and the 100-pair evaluation |
 | `notebooks/` | Five step-by-step notebooks |
 | `tests/` | 29 automated tests |
-| `docs/` | Technical report, jury questions, development notes |
+| `docs/` | Technical report, development notes |
 
 ## Credits
 

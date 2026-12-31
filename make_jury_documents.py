@@ -59,7 +59,9 @@ def main():
     output = Path("reports/round2-final2")
     output.mkdir(parents=True, exist_ok=True)
     pdf(Path("docs/Technical_Report.md"), output / "Technical_Report.pdf")
-    pdf(Path("docs/Jury_Questions.md"), output / "Expected_Questions.pdf")
+    questions = Path("runs/private/Jury_Questions.md")  # Team practice notes, not published.
+    if questions.exists():
+        pdf(questions, output / "Expected_Questions.pdf")
     notes = output / "Presentation_Notes.md"
     notes.write_text("# Speaker notes\n\n" + "\n\n".join(
         f"## {i}. {title}\n{note}" for i, (title, note) in enumerate(NOTES, 1)), encoding="utf-8")
