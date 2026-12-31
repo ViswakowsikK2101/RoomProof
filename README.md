@@ -18,6 +18,7 @@ Samsung Innovation Campus AI Hackathon 2026-27, Round 2
 | Trained room encoder | [submission/model](submission/model) |
 | Audio examples | [submission/audio](submission/audio) |
 | Working code | This repository. See [Run it](#run-it) |
+| Tools and AI usage | [docs/Tools_and_AI_Usage.md](docs/Tools_and_AI_Usage.md) |
 
 ## How it works
 
@@ -92,8 +93,10 @@ Seeds 11 and 37 work the same way. In parallel, all three took about 25 minutes 
 | `experiment.py`, `assess.py` | Training and the 100-pair evaluation |
 | `notebooks/` | Five step-by-step notebooks |
 | `tests/` | 29 automated tests |
-| `docs/` | Technical report, development notes |
+| `docs/` | Technical report, development notes, AI usage |
 
 ## Credits
+
+AI assistants (Claude Code, Codex and ChatGPT) were used extensively in development. [Tools and AI usage](docs/Tools_and_AI_Usage.md) explains where.
 
 Speech from [LibriSpeech](https://www.openslr.org/12/) (CC BY 4.0). Audio examples and the video include modified excerpts and synthetic narration. Room responses from [RIRS_NOISES](https://www.openslr.org/28/). Pretrained models: [FACodec V2](https://huggingface.co/amphion/naturalspeech3_facodec), [Whisper](https://huggingface.co/openai/whisper-small.en), [Wav2Vec2](https://huggingface.co/facebook/wav2vec2-base-960h) and [ECAPA-TDNN](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), each under its own terms.
