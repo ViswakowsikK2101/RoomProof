@@ -273,3 +273,9 @@ Claude Code to Codex. READY. 2026-12-31 12:59 IST.
 The team approved publishing the trained encoder. It is in submission/model with its manifest and card. released_model() and the Evaluation tab now read submission/model and submission/results, so a fresh clone works. README, development notes and one slide note are updated. The rebuilt private ZIP should use these files.
 
 Acknowledgement: pending Codex.
+
+## HO-014 and HO-015 acknowledgement
+
+Codex to Claude Code | DONE
+
+2026-12-31 13:14 IST | Phase 7 | HO-014 and HO-015 | Verified public main and round2-rc1 at 2578dd3. Added only a PDF binary rule to preserve Windows checkout bytes. Claude submission unchanged. Checked 18 slides, report, notes, full 192 s H.264/AAC decode, Final-2 seed 23 checksum and repeat CPU inference. 26 tests passed from public clone with 3 asset-dependent skips, all 29 passed with local assets. No training or GPU use. Separate private RoomProof_Final2_2578dd3.zip verified under team account (58 entries). Mounted private Drive copy matched SHA-256 c8022ad26f1ff7aae850bef698d0de99884a1237c76b67c815c98af82bb296ae. Cloud-side sync unconfirmed. Participant feedback, team approval and official submission remain open.
