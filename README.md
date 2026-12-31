@@ -12,6 +12,7 @@ Team Abhimanyu | Samsung Innovation Campus AI Hackathon 2026-27, Round 2
 | Video demonstration, 3 minutes with narration | [RoomProof_Demo.mp4](submission/RoomProof_Demo.mp4) |
 | Technical report | [Technical_Report.pdf](submission/Technical_Report.pdf) |
 | Results and limitations | [submission/results](submission/results), [limitations](submission/results/limitations.md) |
+| Trained room encoder | [submission/model](submission/model) |
 | Audio examples | [submission/audio](submission/audio) |
 | Working code | This repository. See [Run it](#run-it) |
 
@@ -66,17 +67,16 @@ python -m unittest discover -s tests
 python app.py
 ```
 
-The trained room encoder is not included. Train three seeds and select one before using room estimation in the app:
+The app loads the trained room encoder from [submission/model](submission/model) and checks it against the published hash. No training is needed.
+
+To train it yourself:
 
 ```sh
 python subset.py
-python experiment.py --revision --wide --mode cnn --seed 11
 python experiment.py --revision --wide --mode cnn --seed 23
-python experiment.py --revision --wide --mode cnn --seed 37
-python -c "from assess import select; from experiment import BASE; print(select(BASE/'revision-wide')[1])"
 ```
 
-Run in parallel, the three seeds took about 25 minutes on our 12-thread CPU. [Development notes](docs/Development.md) cover data preparation, all experiments and the evaluation commands.
+Seeds 11 and 37 work the same way. In parallel, all three took about 25 minutes on our 12-thread CPU. [Development notes](docs/Development.md) cover data preparation, all experiments and the evaluation commands.
 
 ## Repository
 
@@ -88,7 +88,7 @@ Run in parallel, the three seeds took about 25 minutes on our 12-thread CPU. [De
 | `roomproof/evaluation/` | Metrics, leakage probes, result export |
 | `experiment.py`, `assess.py` | Training and the 100-pair evaluation |
 | `notebooks/` | Five step-by-step notebooks |
-| `tests/` | 28 automated tests |
+| `tests/` | 29 automated tests |
 | `docs/` | Technical report, jury questions, development notes |
 
 ## Credits

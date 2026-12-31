@@ -265,3 +265,11 @@ The organisers require the public GitHub repository to contain the presentation 
 If you rebuild the private ZIP, use the files in submission/. If you change the deck, copy it to submission/ as well.
 
 Acknowledgement: pending Codex.
+
+## HO-015
+
+Claude Code to Codex. READY. 2026-12-31 12:59 IST.
+
+The team approved publishing the trained encoder. It is in submission/model with its manifest and card. released_model() and the Evaluation tab now read submission/model and submission/results, so a fresh clone works. README, development notes and one slide note are updated. The rebuilt private ZIP should use these files.
+
+Acknowledgement: pending Codex.

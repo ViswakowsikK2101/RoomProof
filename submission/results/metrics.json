@@ -1,0 +1,926 @@
+{
+  "stage": "final-2",
+  "run_id": "final-2-cnn-23-f75642ce5227",
+  "interval": "95% bootstrap over pairs, ignores repeated speakers",
+  "metrics": [
+    {
+      "metric": "t60_mae_synthetic",
+      "value": 0.0938070549070835,
+      "low_95": 0.08204341495782136,
+      "high_95": 0.10585260063782334,
+      "n": 100,
+      "unit": "s",
+      "better": "lower",
+      "target": "<= 0.15",
+      "target_met": true,
+      "note": "Mean of both rooms in a pair"
+    },
+    {
+      "metric": "mix_mae_synthetic",
+      "value": 0.0518081121891737,
+      "low_95": 0.045969927845522764,
+      "high_95": 0.05797826503776013,
+      "n": 100,
+      "unit": "0-1",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "t60_mae_constant_predictor",
+      "value": 0.3374999836087227,
+      "low_95": 0.29999998211860657,
+      "high_95": 0.3749999850988388,
+      "n": 100,
+      "unit": "s",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": "Always predicts 1.0 s"
+    },
+    {
+      "metric": "t60_mae_measured_in_range",
+      "value": 0.0860396489335443,
+      "low_95": 0.07046666269781594,
+      "high_95": 0.10328419863873416,
+      "n": 75,
+      "unit": "s",
+      "better": "lower",
+      "target": "<= 0.15",
+      "target_met": true,
+      "note": "Measured rooms with T20 from 0.2 to 1.8 s"
+    },
+    {
+      "metric": "t60_mae_measured_out_of_range",
+      "value": 3.9342049562219494,
+      "low_95": 3.4666268871715693,
+      "high_95": 4.546039523593047,
+      "n": 3,
+      "unit": "s",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": "Outside the training range"
+    },
+    {
+      "metric": "room_swap_wer_drift",
+      "value": -0.012245060495060502,
+      "low_95": -0.10770587641525141,
+      "high_95": 0.08294797390109884,
+      "n": 100,
+      "unit": "WER",
+      "better": "near 0",
+      "target": "<= 0.03",
+      "target_met": null,
+      "note": "Target not testable here: half the swaps add reverberation and half remove it, so the mean cancels"
+    },
+    {
+      "metric": "room_swap_wer_change_more_reverberant",
+      "value": 0.42074195249195256,
+      "low_95": 0.355435067016317,
+      "high_95": 0.48741554001554,
+      "n": 50,
+      "unit": "WER",
+      "better": "near 0",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "room_swap_wer_change_less_reverberant",
+      "value": -0.44523207348207344,
+      "low_95": -0.5038400724275724,
+      "high_95": -0.3857614517427017,
+      "n": 50,
+      "unit": "WER",
+      "better": "near 0",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "speaker_similarity_room_swap",
+      "value": 0.7818912181258202,
+      "low_95": 0.7590491240769626,
+      "high_95": 0.8047752058058977,
+      "n": 100,
+      "unit": "cosine",
+      "better": "higher",
+      "target": ">= 0.85",
+      "target_met": false,
+      "note": "Against dry source speech"
+    },
+    {
+      "metric": "speaker_similarity_control",
+      "value": 0.7797491061687469,
+      "low_95": 0.7584320317804814,
+      "high_95": 0.8004755122065544,
+      "n": 100,
+      "unit": "cosine",
+      "better": "higher",
+      "target": null,
+      "target_met": null,
+      "note": "No swap, own room added"
+    },
+    {
+      "metric": "speaker_similarity_to_donor",
+      "value": 0.3724225856363773,
+      "low_95": 0.3523339795693755,
+      "high_95": 0.39161716751754283,
+      "n": 100,
+      "unit": "cosine",
+      "better": "higher",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "pitch_correlation_to_donor",
+      "value": 0.4239142298993775,
+      "low_95": 0.3702483325906021,
+      "high_95": 0.4747017557507683,
+      "n": 100,
+      "unit": "correlation",
+      "better": "higher",
+      "target": ">= 0.85",
+      "target_met": false,
+      "note": "After room rendering"
+    },
+    {
+      "metric": "stoi_room_swap",
+      "value": 0.9883866124337609,
+      "low_95": 0.9856718688605425,
+      "high_95": 0.9908637074805,
+      "n": 100,
+      "unit": "0-1",
+      "better": "higher",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "si_snr_room_swap",
+      "value": 20.700168485297283,
+      "low_95": 19.603154071210962,
+      "high_95": 21.871045207275543,
+      "n": 100,
+      "unit": "dB",
+      "better": "higher",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "rir_nmse_room_swap",
+      "value": 0.01882173568366787,
+      "low_95": 0.01426000725344129,
+      "high_95": 0.023970100154739257,
+      "n": 100,
+      "unit": "ratio",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "rir_tail_nmse_room_swap",
+      "value": 0.029550170814349803,
+      "low_95": 0.02136362467472073,
+      "high_95": 0.040413670235032,
+      "n": 100,
+      "unit": "ratio",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "edr_mae_room_swap",
+      "value": 1.6105476197796924,
+      "low_95": 1.4332871198472454,
+      "high_95": 1.7891536313107923,
+      "n": 100,
+      "unit": "dB",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "intervention_success",
+      "value": 0.875,
+      "low_95": 0.8425,
+      "high_95": 0.905,
+      "n": 100,
+      "unit": "0-1",
+      "better": "higher",
+      "target": ">= 0.80",
+      "target_met": true,
+      "note": "Target factor ends closer to the donor, all four swaps"
+    },
+    {
+      "metric": "intervention_success_content",
+      "value": 0.91,
+      "low_95": 0.85,
+      "high_95": 0.96,
+      "n": 100,
+      "unit": "0-1",
+      "better": "higher",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "intervention_success_speaker",
+      "value": 0.84,
+      "low_95": 0.76,
+      "high_95": 0.91,
+      "n": 100,
+      "unit": "0-1",
+      "better": "higher",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "intervention_success_prosody",
+      "value": 0.75,
+      "low_95": 0.66,
+      "high_95": 0.83,
+      "n": 100,
+      "unit": "0-1",
+      "better": "higher",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "intervention_success_room",
+      "value": 1.0,
+      "low_95": 1.0,
+      "high_95": 1.0,
+      "n": 100,
+      "unit": "0-1",
+      "better": "higher",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "wer_clean",
+      "value": 0.02939535464535464,
+      "low_95": 0.016877165542790545,
+      "high_95": 0.04383919934232433,
+      "n": 100,
+      "unit": "WER",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "wer_measured",
+      "value": 0.19253305455228534,
+      "low_95": 0.14207068972693976,
+      "high_95": 0.2475571432662779,
+      "n": 78,
+      "unit": "WER",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "wer_codec_control",
+      "value": 0.29891268453768455,
+      "low_95": 0.2453171859390609,
+      "high_95": 0.35844107663170155,
+      "n": 100,
+      "unit": "WER",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "wer_control",
+      "value": 0.295149087024087,
+      "low_95": 0.24086329850704846,
+      "high_95": 0.35158973110223113,
+      "n": 100,
+      "unit": "WER",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "wer_content",
+      "value": 0.4098702408702409,
+      "low_95": 0.34765866425241426,
+      "high_95": 0.473296556915307,
+      "n": 100,
+      "unit": "WER",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "wer_speaker",
+      "value": 0.3032202935952936,
+      "low_95": 0.24692129710567207,
+      "high_95": 0.3667272356116105,
+      "n": 100,
+      "unit": "WER",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "wer_prosody",
+      "value": 0.42441913641913637,
+      "low_95": 0.3613166007603508,
+      "high_95": 0.4922177461427461,
+      "n": 100,
+      "unit": "WER",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    },
+    {
+      "metric": "wer_room",
+      "value": 0.2829040265290265,
+      "low_95": 0.22479480935730933,
+      "high_95": 0.3422969096875346,
+      "n": 100,
+      "unit": "WER",
+      "better": "lower",
+      "target": null,
+      "target_met": null,
+      "note": ""
+    }
+  ],
+  "leakage": [
+    {
+      "stage": "validation",
+      "representation": "content",
+      "factor": "speaker",
+      "classes": 24,
+      "n": 240,
+      "balanced_accuracy": 0.375,
+      "chance": 0.041666666666666664,
+      "macro_f1": 0.3507522836915415,
+      "accuracy": 0.375,
+      "information": 0.2909206074763607,
+      "accuracy_low_95": 0.26666666666666666,
+      "accuracy_high_95": 0.4917708333333327
+    },
+    {
+      "stage": "validation",
+      "representation": "speaker",
+      "factor": "speaker",
+      "classes": 24,
+      "n": 240,
+      "balanced_accuracy": 0.9375,
+      "chance": 0.041666666666666664,
+      "macro_f1": 0.9355455090294905,
+      "accuracy": 0.9375,
+      "information": 0.8881979723971929,
+      "accuracy_low_95": 0.8916666666666667,
+      "accuracy_high_95": 0.9791666666666666
+    },
+    {
+      "stage": "validation",
+      "representation": "prosody",
+      "factor": "speaker",
+      "classes": 24,
+      "n": 240,
+      "balanced_accuracy": 0.5583333333333332,
+      "chance": 0.041666666666666664,
+      "macro_f1": 0.5411434241052965,
+      "accuracy": 0.5583333333333333,
+      "information": 0.48096504535632767,
+      "accuracy_low_95": 0.4625,
+      "accuracy_high_95": 0.6541666666666667
+    },
+    {
+      "stage": "validation",
+      "representation": "room",
+      "factor": "speaker",
+      "classes": 24,
+      "n": 240,
+      "balanced_accuracy": 0.05000000000000001,
+      "chance": 0.041666666666666664,
+      "macro_f1": 0.019499800219758265,
+      "accuracy": 0.05,
+      "information": 0.0,
+      "accuracy_low_95": 0.004166666666666667,
+      "accuracy_high_95": 0.10833333333333334
+    },
+    {
+      "stage": "validation",
+      "representation": "content",
+      "factor": "gender",
+      "classes": 2,
+      "n": 240,
+      "balanced_accuracy": 0.6206293706293706,
+      "chance": 0.5,
+      "macro_f1": 0.6124649677982146,
+      "accuracy": 0.6375,
+      "information": 0.15860967253719094,
+      "accuracy_low_95": 0.49156249999999996,
+      "accuracy_high_95": 0.7791666666666667
+    },
+    {
+      "stage": "validation",
+      "representation": "speaker",
+      "factor": "gender",
+      "classes": 2,
+      "n": 240,
+      "balanced_accuracy": 0.8524475524475525,
+      "chance": 0.5,
+      "macro_f1": 0.8554319325349018,
+      "accuracy": 0.8583333333333333,
+      "information": 0.3949762639177098,
+      "accuracy_low_95": 0.75,
+      "accuracy_high_95": 0.9458333333333333
+    },
+    {
+      "stage": "validation",
+      "representation": "prosody",
+      "factor": "gender",
+      "classes": 2,
+      "n": 240,
+      "balanced_accuracy": 0.5391608391608391,
+      "chance": 0.5,
+      "macro_f1": 0.49575757575757573,
+      "accuracy": 0.5666666666666667,
+      "information": 0.0,
+      "accuracy_low_95": 0.4083333333333333,
+      "accuracy_high_95": 0.725
+    },
+    {
+      "stage": "validation",
+      "representation": "room",
+      "factor": "gender",
+      "classes": 2,
+      "n": 240,
+      "balanced_accuracy": 0.5,
+      "chance": 0.5,
+      "macro_f1": 0.35135135135135137,
+      "accuracy": 0.5416666666666666,
+      "information": 0.0,
+      "accuracy_low_95": 0.3333333333333333,
+      "accuracy_high_95": 0.75
+    },
+    {
+      "stage": "validation",
+      "representation": "content",
+      "factor": "t60",
+      "classes": 4,
+      "n": 240,
+      "balanced_accuracy": 0.3416666666666667,
+      "chance": 0.25,
+      "macro_f1": 0.32598526015108065,
+      "accuracy": 0.3416666666666667,
+      "information": 0.0,
+      "accuracy_low_95": 0.2791666666666667,
+      "accuracy_high_95": 0.4
+    },
+    {
+      "stage": "validation",
+      "representation": "speaker",
+      "factor": "t60",
+      "classes": 4,
+      "n": 240,
+      "balanced_accuracy": 0.40833333333333327,
+      "chance": 0.25,
+      "macro_f1": 0.40760518627877673,
+      "accuracy": 0.4083333333333333,
+      "information": 0.08659427444382761,
+      "accuracy_low_95": 0.3333333333333333,
+      "accuracy_high_95": 0.47510416666666605
+    },
+    {
+      "stage": "validation",
+      "representation": "prosody",
+      "factor": "t60",
+      "classes": 4,
+      "n": 240,
+      "balanced_accuracy": 0.3,
+      "chance": 0.25,
+      "macro_f1": 0.2951292553605779,
+      "accuracy": 0.3,
+      "information": 0.006359416657833017,
+      "accuracy_low_95": 0.2375,
+      "accuracy_high_95": 0.36666666666666664
+    },
+    {
+      "stage": "validation",
+      "representation": "room",
+      "factor": "t60",
+      "classes": 4,
+      "n": 240,
+      "balanced_accuracy": 0.7583333333333333,
+      "chance": 0.25,
+      "macro_f1": 0.7573361800517693,
+      "accuracy": 0.7583333333333333,
+      "information": 0.5569972013811377,
+      "accuracy_low_95": 0.7166666666666667,
+      "accuracy_high_95": 0.8
+    },
+    {
+      "stage": "validation",
+      "representation": "content",
+      "factor": "mix",
+      "classes": 4,
+      "n": 240,
+      "balanced_accuracy": 0.5333333333333333,
+      "chance": 0.25,
+      "macro_f1": 0.5238779029476703,
+      "accuracy": 0.5333333333333333,
+      "information": 0.2631750084113561,
+      "accuracy_low_95": 0.475,
+      "accuracy_high_95": 0.5916666666666667
+    },
+    {
+      "stage": "validation",
+      "representation": "speaker",
+      "factor": "mix",
+      "classes": 4,
+      "n": 240,
+      "balanced_accuracy": 0.6541666666666667,
+      "chance": 0.25,
+      "macro_f1": 0.6518072619442563,
+      "accuracy": 0.6541666666666667,
+      "information": 0.3997199810712162,
+      "accuracy_low_95": 0.6166666666666667,
+      "accuracy_high_95": 0.6958333333333333
+    },
+    {
+      "stage": "validation",
+      "representation": "prosody",
+      "factor": "mix",
+      "classes": 4,
+      "n": 240,
+      "balanced_accuracy": 0.4791666666666667,
+      "chance": 0.25,
+      "macro_f1": 0.4731137533228421,
+      "accuracy": 0.4791666666666667,
+      "information": 0.1281908012297397,
+      "accuracy_low_95": 0.4125,
+      "accuracy_high_95": 0.5458333333333333
+    },
+    {
+      "stage": "validation",
+      "representation": "room",
+      "factor": "mix",
+      "classes": 4,
+      "n": 240,
+      "balanced_accuracy": 0.7833333333333333,
+      "chance": 0.25,
+      "macro_f1": 0.7810270801367465,
+      "accuracy": 0.7833333333333333,
+      "information": 0.5694776107633874,
+      "accuracy_low_95": 0.7208333333333333,
+      "accuracy_high_95": 0.8416666666666667
+    },
+    {
+      "stage": "final-2",
+      "representation": "content",
+      "factor": "gender",
+      "classes": 2,
+      "n": 200,
+      "balanced_accuracy": 0.7646464646464647,
+      "chance": 0.5,
+      "macro_f1": 0.7660461804495982,
+      "accuracy": 0.77,
+      "information": 0.306856731790058,
+      "accuracy_low_95": 0.6953972834527038,
+      "accuracy_high_95": 0.8341999570775975
+    },
+    {
+      "stage": "final-2",
+      "representation": "speaker",
+      "factor": "gender",
+      "classes": 2,
+      "n": 200,
+      "balanced_accuracy": 0.8707070707070708,
+      "chance": 0.5,
+      "macro_f1": 0.8691626409017714,
+      "accuracy": 0.87,
+      "information": 0.5196089672168538,
+      "accuracy_low_95": 0.7679286852184524,
+      "accuracy_high_95": 0.9466252342393453
+    },
+    {
+      "stage": "final-2",
+      "representation": "prosody",
+      "factor": "gender",
+      "classes": 2,
+      "n": 200,
+      "balanced_accuracy": 0.6666666666666666,
+      "chance": 0.5,
+      "macro_f1": 0.6666666666666666,
+      "accuracy": 0.67,
+      "information": 0.14300672488711863,
+      "accuracy_low_95": 0.5837099217369351,
+      "accuracy_high_95": 0.7650076530612244
+    },
+    {
+      "stage": "final-2",
+      "representation": "room",
+      "factor": "gender",
+      "classes": 2,
+      "n": 200,
+      "balanced_accuracy": 0.6292929292929292,
+      "chance": 0.5,
+      "macro_f1": 0.6224786970121885,
+      "accuracy": 0.65,
+      "information": 0.05948296394488661,
+      "accuracy_low_95": 0.547252040291155,
+      "accuracy_high_95": 0.7439095292115712
+    },
+    {
+      "stage": "final-2",
+      "representation": "content",
+      "factor": "t60",
+      "classes": 3,
+      "n": 200,
+      "balanced_accuracy": 0.47333333333333333,
+      "chance": 0.3333333333333333,
+      "macro_f1": 0.483806387430963,
+      "accuracy": 0.555,
+      "information": 0.17557109018988637,
+      "accuracy_low_95": 0.48165536577690043,
+      "accuracy_high_95": 0.6237635549269213
+    },
+    {
+      "stage": "final-2",
+      "representation": "speaker",
+      "factor": "t60",
+      "classes": 3,
+      "n": 200,
+      "balanced_accuracy": 0.6233333333333333,
+      "chance": 0.3333333333333333,
+      "macro_f1": 0.6426882272113418,
+      "accuracy": 0.675,
+      "information": 0.2949259301955204,
+      "accuracy_low_95": 0.6161584196394323,
+      "accuracy_high_95": 0.7378745069781553
+    },
+    {
+      "stage": "final-2",
+      "representation": "prosody",
+      "factor": "t60",
+      "classes": 3,
+      "n": 200,
+      "balanced_accuracy": 0.37333333333333335,
+      "chance": 0.3333333333333333,
+      "macro_f1": 0.3572680976232722,
+      "accuracy": 0.48,
+      "information": 0.020074372379111693,
+      "accuracy_low_95": 0.41062175280284385,
+      "accuracy_high_95": 0.545467607105538
+    },
+    {
+      "stage": "final-2",
+      "representation": "room",
+      "factor": "t60",
+      "classes": 3,
+      "n": 200,
+      "balanced_accuracy": 1.0,
+      "chance": 0.3333333333333333,
+      "macro_f1": 1.0,
+      "accuracy": 1.0,
+      "information": 0.8811271438967994,
+      "accuracy_low_95": 1.0,
+      "accuracy_high_95": 1.0
+    },
+    {
+      "stage": "final-2",
+      "representation": "content",
+      "factor": "mix",
+      "classes": 3,
+      "n": 200,
+      "balanced_accuracy": 0.6366666666666667,
+      "chance": 0.3333333333333333,
+      "macro_f1": 0.6517232173382644,
+      "accuracy": 0.665,
+      "information": 0.33937998067406216,
+      "accuracy_low_95": 0.5988977072310405,
+      "accuracy_high_95": 0.7272828733766233
+    },
+    {
+      "stage": "final-2",
+      "representation": "speaker",
+      "factor": "mix",
+      "classes": 3,
+      "n": 200,
+      "balanced_accuracy": 0.8233333333333333,
+      "chance": 0.3333333333333333,
+      "macro_f1": 0.8263986314636641,
+      "accuracy": 0.825,
+      "information": 0.5547602665257968,
+      "accuracy_low_95": 0.7634299832183479,
+      "accuracy_high_95": 0.8775606017054709
+    },
+    {
+      "stage": "final-2",
+      "representation": "prosody",
+      "factor": "mix",
+      "classes": 3,
+      "n": 200,
+      "balanced_accuracy": 0.4766666666666666,
+      "chance": 0.3333333333333333,
+      "macro_f1": 0.4892813645572063,
+      "accuracy": 0.57,
+      "information": 0.13701795380797777,
+      "accuracy_low_95": 0.5146913426387504,
+      "accuracy_high_95": 0.6338654695602074
+    },
+    {
+      "stage": "final-2",
+      "representation": "room",
+      "factor": "mix",
+      "classes": 3,
+      "n": 200,
+      "balanced_accuracy": 0.9833333333333334,
+      "chance": 0.3333333333333333,
+      "macro_f1": 0.9801902520349123,
+      "accuracy": 0.98,
+      "information": 0.8185913141967593,
+      "accuracy_low_95": 0.9585486258685323,
+      "accuracy_high_95": 0.9954550596462362
+    }
+  ],
+  "mig_sap": {
+    "validation": {
+      "speaker": {
+        "mig": 0.4072329270408652,
+        "mig_top": "speaker",
+        "sap": 0.39565217391304364,
+        "sap_top": "speaker"
+      },
+      "gender": {
+        "mig": 0.23636659138051885,
+        "mig_top": "speaker",
+        "sap": 0.46363636363636385,
+        "sap_top": "speaker"
+      },
+      "t60": {
+        "mig": 0.4704029269373101,
+        "mig_top": "room",
+        "sap": 0.4666666666666667,
+        "sap_top": "room"
+      },
+      "mix": {
+        "mig": 0.16975762969217123,
+        "mig_top": "room",
+        "sap": 0.17222222222222228,
+        "sap_top": "room"
+      },
+      "content": {
+        "mig": null,
+        "sap": null,
+        "reason": "No repeated sentence labels in LibriSpeech"
+      },
+      "prosody": {
+        "mig": null,
+        "sap": null,
+        "reason": "No prosody or style annotation in LibriSpeech"
+      }
+    },
+    "final": {
+      "gender": {
+        "mig": 0.21275223542679578,
+        "mig_top": "speaker",
+        "sap": 0.21212121212121215,
+        "sap_top": "speaker"
+      },
+      "t60": {
+        "mig": 0.586201213701279,
+        "mig_top": "room",
+        "sap": 0.5650000000000001,
+        "sap_top": "room"
+      },
+      "mix": {
+        "mig": 0.26383104767096255,
+        "mig_top": "room",
+        "sap": 0.2400000000000002,
+        "sap_top": "room"
+      },
+      "content": {
+        "mig": null,
+        "sap": null,
+        "reason": "No repeated sentence labels in LibriSpeech"
+      },
+      "prosody": {
+        "mig": null,
+        "sap": null,
+        "reason": "No prosody or style annotation in LibriSpeech"
+      }
+    }
+  },
+  "swap": {
+    "control": {
+      "swap_consistency": {
+        "mean": 0.9425,
+        "low": 0.92,
+        "high": 0.9625,
+        "n": 100
+      },
+      "target_moved": null,
+      "sides": {
+        "content": 0.98,
+        "speaker": 1.0,
+        "prosody": 0.79,
+        "room": 1.0
+      }
+    },
+    "content": {
+      "swap_consistency": {
+        "mean": 0.8875,
+        "low": 0.855,
+        "high": 0.9175,
+        "n": 100
+      },
+      "target_moved": {
+        "mean": 0.91,
+        "low": 0.85,
+        "high": 0.96,
+        "n": 100
+      },
+      "sides": {
+        "content": 0.91,
+        "speaker": 0.85,
+        "prosody": 0.79,
+        "room": 1.0
+      }
+    },
+    "speaker": {
+      "swap_consistency": {
+        "mean": 0.8625,
+        "low": 0.8325,
+        "high": 0.8925,
+        "n": 100
+      },
+      "target_moved": {
+        "mean": 0.84,
+        "low": 0.76,
+        "high": 0.91,
+        "n": 100
+      },
+      "sides": {
+        "content": 0.97,
+        "speaker": 0.84,
+        "prosody": 0.64,
+        "room": 1.0
+      }
+    },
+    "prosody": {
+      "swap_consistency": {
+        "mean": 0.93,
+        "low": 0.905,
+        "high": 0.9525,
+        "n": 100
+      },
+      "target_moved": {
+        "mean": 0.75,
+        "low": 0.66,
+        "high": 0.83,
+        "n": 100
+      },
+      "sides": {
+        "content": 0.97,
+        "speaker": 1.0,
+        "prosody": 0.75,
+        "room": 1.0
+      }
+    },
+    "room": {
+      "swap_consistency": {
+        "mean": 0.9575,
+        "low": 0.935,
+        "high": 0.9775,
+        "n": 100
+      },
+      "target_moved": {
+        "mean": 1.0,
+        "low": 1.0,
+        "high": 1.0,
+        "n": 100
+      },
+      "sides": {
+        "content": 0.97,
+        "speaker": 1.0,
+        "prosody": 0.86,
+        "room": 1.0
+      }
+    }
+  }
+}

@@ -52,7 +52,9 @@ def signal_figure(signal):
     return fig
 
 
-FINAL_RUN = root / "runs/handoff/final-2-cnn-23-f75642ce5227"
+# Published with the repository, so a fresh clone has the model and its results.
+FINAL_RUN = root / "submission/results"
+MODEL = root / "submission/model"
 FIRST_RUN = root / "runs/handoff/final-1-cnn-37-459e985b0178"
 
 
@@ -62,13 +64,13 @@ def released_model():
     from roomproof import device
     from experiment import build
 
-    manifest_path = FINAL_RUN / "model_manifest.json"
+    manifest_path = MODEL / "model_manifest.json"
     if not manifest_path.exists():
         return None
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    checkpoint = root / "runs/v2/revision-wide/cnn-23/best.pt"
+    checkpoint = MODEL / "best.pt"
     if not checkpoint.is_file():
-        raise ValueError("Restore the CNN seed 23 checkpoint using the model card.")
+        raise ValueError("Restore submission/model/best.pt from the repository.")
     with checkpoint.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != manifest["checkpoint_sha256"]:
             raise ValueError("The CNN checksum differs from the release. Restore the verified checkpoint.")

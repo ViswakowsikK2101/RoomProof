@@ -92,3 +92,10 @@ class V2(unittest.TestCase):
         fresh=ids(fresh_pairs())
         self.assertEqual(len(fresh),200)
         self.assertFalse(fresh&(ids(pilot())|ids(pairs(100,True))|ids(pairs(100,False))))
+
+    def test_published_model(self):
+        from roomproof.interface.views import evidence,released_model
+        with torch.no_grad():
+            decay,wet=released_model()(torch.randn(1,32000))[0].tolist()
+        self.assertTrue(.1<=decay<=3 and 0<=wet<=1)
+        self.assertIn('final-2',evidence()[0])

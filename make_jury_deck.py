@@ -323,7 +323,7 @@ IMPLEMENTATION = [
     "Training knows the clean speech and the noise used by the simulator. At test time the encoder gets only the reverberant recording. "
     "Extra terms compare mel energy, waveform and envelope. Consistency and variance terms showed no measurable benefit.",
     "Show the repository here. The full evaluation resumes after interruptions because each pair is saved. "
-    "Weights and speech data are not in the repository. setup_data.py downloads the public speech.",
+    "Our trained encoder is in submission/model. setup_data.py downloads the public speech.",
 ]
 
 

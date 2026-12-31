@@ -70,7 +70,7 @@ The local Gradio app accepts clips up to 30 seconds. The caption tab varies deca
 - [SpeechBrain ECAPA-TDNN](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb) checks speaker similarity.
 - [Wav2Vec2 base 960h](https://huggingface.co/facebook/wav2vec2-base-960h) generates captions.
 
-The public repository omits recordings, checkpoints, speaker features and local account data.
+The repository includes the final room encoder in submission/model. It omits other checkpoints, source recordings, speaker features and local account data.
 
 ## Research dashboard
 
@@ -80,6 +80,6 @@ The example button uses locally installed LibriSpeech audio. For local inference
 
 ## Offline review package
 
-The source archive omits weights and private data. For the frozen final model, use the checkpoint and model card in the private evaluation package. Set up the speech dependencies and data before disconnecting. Launch from the extracted source root. Notebooks 02 and 03 reproduce the pilot. Notebook 05 defaults to the rehearsal and provides the original main pipeline. For Final-2 use the handoff REPRODUCE.md commands with --revision --wide and --second.
+The frozen final model is in submission/model. Set up the speech dependencies and data before disconnecting. Launch from the extracted source root. Notebooks 02 and 03 reproduce the pilot. Notebook 05 defaults to the rehearsal and provides the original main pipeline. For Final-2 use the handoff REPRODUCE.md commands with --revision --wide and --second.
 
 To regenerate the jury materials run python make_jury_deck.py and python make_jury_documents.py. The slide generator uses the final handoff figures and local dashboard captures when available. The review video and presentation use LibriSpeech test-clean excerpts (CC BY 4.0) with modified audio identified in the video.

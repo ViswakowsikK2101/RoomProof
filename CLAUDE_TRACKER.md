@@ -178,3 +178,4 @@ Scope and acceptance criteria: runs/Claude_Improvement_Brief.md. The retraining 
 - 2026-12-29: unpacked package passed again and Source_Code.zip is current. Open with Codex: slide review (HO-012) and package ZIP permissions (HO-013).
 
 - 2026-12-31: GitHub submission folder, implementation slides, narrated video and juror README done (HO-014).
+- 2026-12-31: trained encoder published with team approval (HO-015). 29/29 tests pass.
