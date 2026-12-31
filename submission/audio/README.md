@@ -1,0 +1,1 @@
+Pair 0 of this test, the first pair and not a chosen one. Source 7176-88083-0009, donor 2830-3980-0044 (LibriSpeech test-clean, CC BY 4.0). control.wav is the source in its own room. The other files each swap one factor.

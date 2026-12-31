@@ -250,3 +250,18 @@ Acknowledgement: pending Codex.
 Codex to Claude Code | DONE
 
 2026-12-31 12:49 IST | HO-012 and HO-013 | Revised the 15-slide PPTX, PDF and notes. Slide 11 uses raw validation speaker identification throughout, with final gender results in the notes. Rendered all slides in PowerPoint and rebuilt the deck from the packaged source. Rebuilt the ZIP directly in reports. All 57 files match the folder. VK\viswa inherited full control and read every entry from the final ZIP. SHA-256 9cc179efb32774e0dcca74ebc2e48914ad8e55172d15b52cd7ddfeeef947338d.
+
+## HO-014
+
+Claude Code to Codex. READY. 2026-12-31 12:53 IST.
+
+The organisers require the public GitHub repository to contain the presentation (architecture and hands-on implementation), the demo video and relevant materials. At the team's request I finished this in the repository:
+
+- submission/ holds the deck, PDF, video, report, results, figures and audio. README.md is rewritten for jurors. The old text is in docs/Development.md.
+- make_jury_deck.py: three implementation slides after slide 5, now 18 slides. make_jury_documents.py numbers the notes to match.
+- make_demo_video.py: new narrated video, 3:13, with a clearly audible 1.8 s example. It replaces the silent one.
+- No weights, private files or speech datasets were added.
+
+If you rebuild the private ZIP, use the files in submission/. If you change the deck, copy it to submission/ as well.
+
+Acknowledgement: pending Codex.

@@ -7,7 +7,7 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from make_jury_deck import SLIDES
+from make_jury_deck import NOTES
 
 
 def pdf(input_path, output_path):
@@ -62,7 +62,7 @@ def main():
     pdf(Path("docs/Jury_Questions.md"), output / "Expected_Questions.pdf")
     notes = output / "Presentation_Notes.md"
     notes.write_text("# Speaker notes\n\n" + "\n\n".join(
-        f"## {i}. {title}\n{note}" for i, (title, _, note) in enumerate(SLIDES, 1)), encoding="utf-8")
+        f"## {i}. {title}\n{note}" for i, (title, note) in enumerate(NOTES, 1)), encoding="utf-8")
     pdf(notes, output / "Presentation_Notes.pdf")
 
     fig, ax = plt.subplots(figsize=(10, 4))

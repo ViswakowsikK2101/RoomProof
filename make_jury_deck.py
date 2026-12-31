@@ -37,8 +37,8 @@ class Page:
         self.pdf.setFillColor("#" + color)
         self.pdf.rect(x, 540 - y - h, w, h, stroke=0, fill=1)
 
-    def text(self, x, y, value, size=18, color=INK, bold=False):
-        face = "Helvetica-Bold" if bold else "Helvetica"
+    def text(self, x, y, value, size=18, color=INK, bold=False, code=False):
+        face = "Courier-Bold" if code else "Helvetica-Bold" if bold else "Helvetica"
         width = stringWidth(value, face, size)
         if x + width > 949 or y + size > 535:
             raise ValueError(f"Text outside slide: {value}")
@@ -48,7 +48,7 @@ class Page:
         frame.word_wrap = False
         frame.text = value
         font = frame.paragraphs[0].font
-        font.name, font.size, font.bold = "Arial", Pt(size), bold
+        font.name, font.size, font.bold = "Courier New" if code else "Arial", Pt(size), bold or code
         font.color.rgb = RGBColor.from_string(color)
         self.pdf.setFillColor("#" + color)
         self.pdf.setFont(face, size)
@@ -269,7 +269,7 @@ SLIDES = [
      "counted (87% before, 64% after). All scores use 100 pairs except the after-echo pitch control "
      "(99). Donor voice conversion remained weak at 0.372."),
     ("What RoomProof demonstrates", "Our custom encoder improved decay estimates in rooms up to 1.8 s. The caption lab exposes what changes when the estimated room replaces the known one.",
-     "On the same Final-2 pairs, simulation MAE fell from 0.199 to 0.094 s. Short route includes slides 1, 3, 4, 6, 8, 9, 12, 13 and 15. The paired evidence is in comparison_with_first_model.csv."),
+     "On the same Final-2 pairs, simulation MAE fell from 0.199 to 0.094 s. Short route includes slides 1, 3, 4, 5, 7, 9, 11, 12, 15, 16 and 18. The paired evidence is in comparison_with_first_model.csv."),
 ]
 
 
@@ -316,22 +316,100 @@ def reference_slide(slide, pdf, heading, explanation):
     label(48, 470, "Conversion to the donor voice remained weak at 0.372 [0.352, 0.392].", 17, "874017", True)
 
 
+IMPLEMENTATION = [
+    "Our model has 454,722 trainable parameters. FACodec stays frozen. Pooling by mean and spread lets it accept clips of any length. "
+    "We also built a CNN-GRU. It scored worse on validation, so we kept the simpler CNN.",
+    "These are lines from fit() in experiment.py. The network never sees the true room values in the loss, only the sound they produce. "
+    "Training knows the clean speech and the noise used by the simulator. At test time the encoder gets only the reverberant recording. "
+    "Extra terms compare mel energy, waveform and envelope. Consistency and variance terms showed no measurable benefit.",
+    "Show the repository here. The full evaluation resumes after interruptions because each pair is saved. "
+    "Weights and speech data are not in the repository. setup_data.py downloads the public speech.",
+]
+
+
+# Titles and notes in presentation order, for the notes document.
+NOTES = [(title, notes) for title, _, notes in SLIDES]
+NOTES[5:5] = [(f"Implementation {i} of 3", notes) for i, notes in enumerate(IMPLEMENTATION, 1)]
+
+
+def implementation_slide(page, number):
+    """Hands-on slides between the architecture and the results."""
+    text, rect = page.text, page.rect
+    if number == 0:
+        page.header("IMPLEMENTATION    /    1 OF 3", "Our room encoder: from echo to two numbers")
+        for i, (title, line1, line2) in enumerate([
+            ("Listen", "16 kHz waveform", "80 log-mel bands"),
+            ("Find patterns", "4 convolution blocks", "32, 64, 128, 256 filters"),
+            ("Summarize", "Mean and spread", "512 summary values"),
+            ("Predict", "Two dense layers", "then two outputs"),
+        ]):
+            x = 48 + 222 * i
+            rect(x, 170, 198, 128, TEAL if i == 3 else INK)
+            text(x + 14, 186, title, 20, PAPER, True)
+            text(x + 14, 224, line1, 16, PAPER)
+            text(x + 14, 252, line2, 15, PAPER)
+            if i < 3:
+                rect(x + 198, 233, 24, 2, MUTED)
+        page.row(330, "Decay time", "How long the echo lasts, from 0.1 to 3.0 seconds.")
+        page.row(392, "Wet mix", "How much of the sound is echo, from 0 to 1.")
+        text(48, 472, "454,722 trainable parameters, written in PyTorch and trained from scratch.", 18, MUTED)
+    elif number == 1:
+        page.header("IMPLEMENTATION    /    2 OF 3", "The training loop never uses the room labels")
+        for i, (line, meaning) in enumerate([
+            ("y=render(x,room,excitation)", "Put clean speech x in a random simulated room."),
+            ("p,q=net(torch.cat([y,render(z,room,excitation)])).chunk(2)", "Estimate that room from two different sentences."),
+            ("pred=render(x,p,excitation)", "Rebuild the sound from the estimate p."),
+            ("loss=spectral(pred,y)", "Compare the sounds, not the room values."),
+        ]):
+            y = 156 + 66 * i
+            rect(48, y, 5, 50, TEAL)
+            text(68, y, line, 16, INK, code=True)
+            text(68, y + 25, meaning, 17, MUTED)
+        rect(48, 428, 864, 2, PALE)
+        text(48, 442, "10 hours of speech, 2,776 clips. Batches of 16, 500 steps, Adam, three seeds.", 17)
+        text(48, 472, "About 25 minutes on one CPU for all three seeds. No GPU was used.", 17)
+    else:
+        page.header("IMPLEMENTATION    /    3 OF 3", "The working solution, end to end")
+        for i, (path, meaning) in enumerate([
+            ("roomproof/models/", "Room encoder, room renderer and FACodec wrapper"),
+            ("roomproof/inference/", "Swap words, voice, pitch or room"),
+            ("experiment.py", "Self-supervised training with resumable checkpoints"),
+            ("assess.py", "100-pair evaluation with controls and intervals"),
+            ("app.py", "Gradio app: analyse, swap, test captions, export"),
+        ]):
+            text(48, 158 + 37 * i, path, 16, TEAL, code=True)
+            text(312, 157 + 37 * i, meaning, 17)
+        rect(48, 356, 864, 132, INK)
+        for i, line in enumerate(["python -m pip install -r requirements.txt", "python setup_data.py",
+                                  "python -m unittest discover -s tests", "python app.py"]):
+            text(68, 369 + 28 * i, line, 16, "79DDCA", code=True)
+
+
 def main():
     output = Path("reports/round2-final2")
     output.mkdir(parents=True, exist_ok=True)
     deck = Presentation()
+    info = deck.core_properties
+    info.author = info.last_modified_by = "Team Abhimanyu"
+    info.title = "RoomProof, Samsung Innovation Campus Round 2"
     deck.slide_width = Inches(13.333)
     deck.slide_height = Inches(7.5)
     pdf = Canvas(str(output / "RoomProof_Round2.pdf"), pagesize=(960, 540))
+    pdf.setAuthor(info.author)
+    pdf.setTitle(info.title)
     figures = Path("runs/handoff/final-2-cnn-23-f75642ce5227/figures")
     charts = {7: figures / "ablations.png", 12: figures / "decay_estimates.png"}
-    for index, (heading, body, notes) in enumerate(SLIDES, 1):
+    def new_slide(notes):
         slide = deck.slides.add_slide(deck.slide_layouts[6])
         slide.background.fill.solid()
         slide.background.fill.fore_color.rgb = RGBColor.from_string("F2F7F7")
         pdf.setFillColor("#f2f7f7")
         pdf.rect(0, 0, 960, 540, stroke=0, fill=1)
         slide.notes_slide.notes_text_frame.text = notes
+        return slide
+
+    for index, (heading, body, notes) in enumerate(SLIDES, 1):
+        slide = new_slide(notes)
         if index == 14:
             reference_slide(slide, pdf, heading, body)
         else:
@@ -347,6 +425,10 @@ def main():
                                      Inches(w / 72), Inches(h / 72))
             pdf.drawImage(str(chart), x, 540 - y - h, w, h)
         pdf.showPage()
+        if index == 5:
+            for number, notes in enumerate(IMPLEMENTATION):
+                implementation_slide(Page(new_slide(notes), pdf), number)
+                pdf.showPage()
     pdf.save()
     deck.save(output / "RoomProof_Round2.pptx")
 
