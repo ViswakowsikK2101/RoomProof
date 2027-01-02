@@ -11,7 +11,7 @@ Samsung Innovation Campus AI Hackathon 2026-27, Round 2
 
 | Item | File |
 |---|---|
-| Presentation, architecture and hands-on implementation | [RoomProof_Round2.pptx](submission/RoomProof_Round2.pptx) ([PDF](submission/RoomProof_Round2.pdf)) |
+| Presentation, architecture and hands-on implementation. Open the PowerPoint file to play the sound and video | [RoomProof_Round2.pptx](submission/RoomProof_Round2.pptx) ([PDF](submission/RoomProof_Round2.pdf)) |
 | Video demonstration, under 3 minutes, presented by three team avatars | [RoomProof_Demo.mp4](submission/RoomProof_Demo.mp4) |
 | Technical report | [Technical_Report.pdf](submission/Technical_Report.pdf) |
 | Results and limitations | [submission/results](submission/results), [limitations](submission/results/limitations.md) |

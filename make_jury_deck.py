@@ -1,440 +1,461 @@
-"""Build editable jury slides and their PDF from the same final evidence."""
+"""Build the jury deck as editable PowerPoint slides with playable clips, then export its PDF with PowerPoint.
+
+Arguments: optional output folder. Needs the files that make_demo_video.py uses. Windows only.
+"""
 import math
-from io import BytesIO
+import subprocess
+import sys
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
+import soundfile as sf
+from PIL import Image, ImageDraw
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
-from pptx.util import Inches, Pt
-from reportlab.lib.utils import ImageReader
-from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.pdfgen.canvas import Canvas
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml import parse_xml
+from pptx.util import Pt
 
+from make_demo_video import FIGURES, OUT as VIDEO, SHOTS, TEAM, VOICE, avatar
 
-INK = "102436"
-TEAL = "087472"
-PAPER = "F2F7F7"
-MUTED = "40596A"
-PALE = "DDEDEA"
-GOLD = "AC4E1E"
+INK, TEAL, PAPER, MUTED, PALE, GOLD, MINT, WHITE = "102436", "087472", "F2F7F7", "40596A", "DDEDEA", "AC4E1E", "79DDCA", "FFFFFF"
+WORK = Path("runs/deck-assets")
+REPO = "github.com/ViswakowsikK2101/RoomProof"
 
 
 class Page:
-    """Draw editable shapes and their PDF equivalents in 960 x 540 points."""
+    """One 960 x 540 point slide. Overflowing text is caught by looking at the rendered slides."""
 
-    def __init__(self, slide, pdf):
-        self.slide = slide
-        self.pdf = pdf
+    def __init__(self, deck, speaker, dark=False):
+        self.slide = deck.slides.add_slide(deck.slide_layouts[6])
+        self.slide.background.fill.solid()
+        self.slide.background.fill.fore_color.rgb = RGBColor.from_string(INK if dark else PAPER)
+        self.speaker = speaker
 
-    def rect(self, x, y, w, h, color):
-        shape = self.slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Pt(x), Pt(y), Pt(w), Pt(h))
-        shape.fill.solid()
-        shape.fill.fore_color.rgb = RGBColor.from_string(color)
-        shape.line.fill.background()
-        shape.shadow.inherit = False
-        self.pdf.setFillColor("#" + color)
-        self.pdf.rect(x, 540 - y - h, w, h, stroke=0, fill=1)
+    def box(self, x, y, w, h, color, shape=MSO_SHAPE.RECTANGLE, line=None):
+        item = self.slide.shapes.add_shape(shape, Pt(x), Pt(y), Pt(w), Pt(h))
+        item.shadow.inherit = False
+        item.fill.solid()
+        item.fill.fore_color.rgb = RGBColor.from_string(color)
+        if line:
+            item.line.color.rgb = RGBColor.from_string(line)
+            item.line.width = Pt(1.5)
+        else:
+            item.line.fill.background()
+        if shape == MSO_SHAPE.ROUNDED_RECTANGLE:
+            item.adjustments[0] = min(.5, 10/min(w, h))
+        return item
 
-    def text(self, x, y, value, size=18, color=INK, bold=False, code=False):
-        face = "Courier-Bold" if code else "Helvetica-Bold" if bold else "Helvetica"
-        width = stringWidth(value, face, size)
-        if x + width > 949 or y + size > 535:
-            raise ValueError(f"Text outside slide: {value}")
-        box = self.slide.shapes.add_textbox(Pt(x), Pt(y), Pt(width + 10), Pt(size * 1.4))
-        frame = box.text_frame
-        frame.margin_top = frame.margin_left = frame.margin_right = frame.margin_bottom = 0
-        frame.word_wrap = False
-        frame.text = value
-        font = frame.paragraphs[0].font
-        font.name, font.size, font.bold = "Courier New" if code else "Arial", Pt(size), bold or code
-        font.color.rgb = RGBColor.from_string(color)
-        self.pdf.setFillColor("#" + color)
-        self.pdf.setFont(face, size)
-        self.pdf.drawString(x, 540 - y - size, value)
+    def text(self, x, y, w, h, value, size=18, color=INK, bold=False, align="left", middle=False, font="Arial"):
+        frame = self.slide.shapes.add_textbox(Pt(x), Pt(y), Pt(w), Pt(h)).text_frame
+        frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
+        frame.word_wrap = True
+        frame.vertical_anchor = MSO_ANCHOR.MIDDLE if middle else MSO_ANCHOR.TOP
+        for i, line in enumerate(value.split("\n")):
+            paragraph = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
+            paragraph.alignment = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}[align]
+            run = paragraph.add_run()
+            run.text = line
+            run.font.name, run.font.size, run.font.bold = font, Pt(size), bold
+            run.font.color.rgb = RGBColor.from_string(color)
 
-    def header(self, section, title):
-        self.text(48, 31, "ROOMPROOF    /    " + section, 14, TEAL, True)
-        self.text(48, 75, title, 34, INK, True)
-        self.rect(48, 134, 864, 2, PALE)
+    def card(self, x, y, w, h, title, body, fill=WHITE, ink=INK, accent=TEAL, size=17):
+        self.box(x, y, w, h, fill, MSO_SHAPE.ROUNDED_RECTANGLE, PALE if fill == WHITE else None)
+        self.text(x+16, y+14, w-32, 26, title, 20, accent, True)
+        self.text(x+16, y+46, w-32, h-54, body, size, ink)
 
-    def crop(self, name, box, x, y, width):
-        path = Path("runs/demo-voice/shots") / (name + ".png")
-        if not path.exists():
-            raise FileNotFoundError(f"Missing dashboard capture: {path}")
-        with Image.open(path) as image:
-            clip = image.crop(box)
-        stream = BytesIO()
-        clip.save(stream, format="PNG")
-        height = width * clip.height / clip.width
-        stream.seek(0)
-        self.slide.shapes.add_picture(stream, Pt(x), Pt(y), Pt(width), Pt(height))
-        self.pdf.drawImage(ImageReader(stream), x, 540 - y - height, width, height)
+    def picture(self, path, x, y, w=None, h=None):
+        return self.slide.shapes.add_picture(str(path), Pt(x), Pt(y), Pt(w) if w else None, Pt(h) if h else None)
 
-    def row(self, y, label, detail):
-        self.rect(48, y, 5, 43, TEAL)
-        self.text(68, y + 7, label, 20, TEAL, True)
-        self.text(312, y + 7, detail, 19)
+    def arrow(self, x, y, w=30, h=22, color=TEAL, shape=MSO_SHAPE.RIGHT_ARROW):
+        self.box(x, y, w, h, color, shape)
 
-
-def visual_slide(page, index):
-    text, rect = page.text, page.rect
-    if index == 1:
-        rect(0, 0, 960, 540, INK)
-        text(54, 47, "SAMSUNG INNOVATION CAMPUS    /    ROUND 2", 15, "79DDCA", True)
-        text(50, 115, "RoomProof", 82, PAPER, True)
-        text(55, 235, "How does a room change what captions say?", 29, PAPER)
-        for i in range(84):
-            height = 72 * (0.96 ** i) * (0.45 + 0.55 * abs(math.cos(i * 1.7)))
-            rect(55 + 10 * i, 361 - height, 5, 2 * height, "79DDCA")
-        text(55, 442, "Team Abhimanyu", 21, PAPER, True)
-        text(55, 474, "Karthick Raja K    /    Prasanna R D    /    Viswakowsik K", 17, PAPER)
-        text(55, 501, "Christ (Deemed to be University), Bangalore Kengeri Campus", 15, "79DDCA")
-    elif index == 2:
-        page.header("RESEARCH QUESTION", "Can we change one speech factor at a time?")
-        page.row(183, "Source A", "Choose a recording and keep its words and voice.")
-        page.row(263, "Donor B", "Estimate the second recording's room acoustics.")
-        page.row(343, "Room swap", "Apply those acoustics to A and compare with a control.")
-        text(48, 445, "Did the room change? Did the words and speaker survive?", 23, TEAL, True)
-    elif index == 3:
-        page.header("CLASSROOM EXAMPLE", "One missing word reverses the instruction")
-        for y, label, words, color in [
-            (166, "Spoken instruction", "Do not submit the assignment after 5 PM.", TEAL),
-            (300, "Illustrative caption with an omission", "Do submit the assignment after 5 PM.", GOLD),
-        ]:
-            text(50, y, label, 17, color, True)
-            text(50, y + 35, words, 32, INK, True)
-        rect(50, 425, 860, 2, PALE)
-        text(50, 450, "The caption lab checks negation, numbers, deadlines and keywords.", 20)
-    elif index == 4:
-        page.header("REPRESENTATIONS", "Four views of one recording")
-        for i, (code, label, detail) in enumerate([
-            ("Zsem", "Words", "Content tokens encode what was said."),
-            ("Zspk", "Speaker", "A voice vector represents who spoke."),
-            ("Zstyle", "Prosody", "Prosody tokens and a separate pitch contour."),
-            ("Zbg", "Room", "Decay time and the fraction of reflected sound."),
-        ]):
-            y = 165 + 81 * i
-            rect(48, y, 118, 55, INK)
-            text(62, y + 13, code, 22, PAPER, True)
-            text(193, y + 13, label, 22, TEAL, True)
-            text(360, y + 16, detail, 19)
-    elif index == 5:
-        page.header("SYSTEM ARCHITECTURE", "From two recordings to one controlled swap")
-        for y, title, output in [(166, "Frozen FACodec V2", "Content, speaker and prosody"),
-                                 (265, "WORLD", "Voiced pitch contour"),
-                                 (364, "Custom CNN", "Decay time and wet mix")]:
-            rect(260, y, 325, 80, TEAL if y == 364 else INK)
-            text(277, y + 11, title, 19, PAPER, True)
-            text(277, y + 42, output, 16, PAPER)
-            rect(223, y + 39, 37, 2, MUTED)
-            rect(585, y + 39, 37, 2, MUTED)
-        for x in (222, 622):
-            rect(x, 205, 2, 200, MUTED)
-        for x, width, title, detail in [(48, 160, "Audio A + B", "Mono, 16 kHz"),
-                                        (652, 260, "Swap one factor", "Decode or render speech")]:
-            rect(x, 259, width, 92, PALE)
-            text(x + 12, 276, title, 20, TEAL, True)
-            text(x + 12, 310, detail, 16)
-        rect(208, 304, 15, 2, MUTED)
-        rect(622, 304, 30, 2, MUTED)
-        rect(780, 351, 2, 35, MUTED)
-        rect(652, 386, 260, 58, INK)
-        text(664, 404, "Playback and scoring", 18, PAPER, True)
-        text(48, 480, "The custom encoder predicts room parameters from the input waveform.", 17, MUTED)
-    elif index == 6:
-        page.header("FINAL-1    /    CNN 37", "Why the first model missed the decay target")
-        text(48, 168, "Simulated decay error", 19, MUTED, True)
-        for y, name, value, color in [(225, "Target", 0.150, TEAL), (295, "Final-1", 0.214, GOLD)]:
-            text(48, y, name, 20, INK, True)
-            rect(170, y, value * 2230, 29, color)
-            text(185 + value * 2230, y - 2, f"{value:.3f} s", 22, color, True)
-        text(48, 353, "Final-1 95% interval    0.195 to 0.232 s", 16, MUTED)
-        text(48, 414, "Training clips ended in silence.", 25, INK, True)
-        text(48, 458, "Removing that silence during validation exposed an upward bias.", 20)
-    elif index == 7:
-        page.header("VALIDATION", "Train on more realistic endings")
-        text(48, 186, "We mixed natural and silent", 20)
-        text(48, 216, "endings and widened the", 20)
-        text(48, 246, "range of simulated rooms.", 20)
-        text(48, 326, "Selected on validation", 17, TEAL, True)
-        text(48, 362, "CNN seed 23", 29, INK, True)
-    elif index == 8:
-        page.header("FINAL-2    /    PAIRED EVALUATION", "Both models heard the same new recordings")
-        for x, number, label in [(48, "100", "unused pairs"), (325, "400", "factor swaps"), (605, "87.5%", "moved toward the donor")]:
-            text(x, 184, number, 54, TEAL, True)
-            text(x, 260, label, 20, INK, True)
-        rect(48, 329, 864, 2, PALE)
-        text(48, 367, "95% interval    84.25% to 90.5%", 22, INK, True)
-        text(48, 416, "The encoder also judged room movement. We checked the applied filter separately.", 18)
-        text(48, 455, "Filter decay error    0.095 s   [0.078, 0.113]", 18, MUTED)
-    elif index == 9:
-        page.header("LIVE DEMO", "Keep A's speech and apply B's room")
-        text(48, 160, "Play both clips, then select room transfer.", 21, TEAL, True)
-        page.crop("pair", (140, 180, 1600, 475), 48, 211, 864)
-        text(48, 420, "Listen for the echo and compare the input and output transcripts.", 20)
-        text(48, 464, "Existing echoes remain in the source. Use dry speech for A.", 16, MUTED)
-    elif index == 10:
-        page.header("FINAL-2    /    50 PAIRS PER DIRECTION", "Echo changes caption errors in both directions")
-        text(48, 158, "Change in word error rate, percentage points", 19, MUTED)
-        rect(480, 212, 2, 173, MUTED)
-        for y, value, title, interval, color in [
-            (226, 42.1, "More reverberation", "+35.5 to +48.7", GOLD),
-            (319, -44.5, "Less reverberation", "-50.4 to -38.6", TEAL),
-        ]:
-            rect(481 + min(0, value * 8), y, abs(value) * 8, 49, color)
-            text(500 if value > 0 else 386, y + 8, f"{value:+.1f}", 24, PAPER, True)
-            x = 115 if value > 0 else 517
-            text(x, y - 4, title, 20, INK, True)
-            text(x, y + 25, "95% interval    " + interval, 16, MUTED)
-        text(476, 388, "0", 16, MUTED)
-        text(48, 451, "A pooled average hides the large changes in opposite directions.", 21)
-    elif index == 11:
-        page.header("VALIDATION    /    24 SPEAKERS", "Content and prosody reveal speaker identity")
-        text(48, 156, "Speaker identification by representation, balanced accuracy", 19, MUTED)
-        for i, (name, value) in enumerate([("Content", 37.5), ("Prosody", 55.8), ("Room", 5.0)]):
-            y = 223 + 66 * i
-            text(48, y, name, 20, INK, True)
-            rect(192, y, 590, 30, PALE)
-            rect(192, y, value * 5.9, 30, TEAL)
-            text(804, y, f"{value:.1f}%", 21, INK, True)
-        rect(192 + 4.2 * 5.9, 209, 2, 191, GOLD)
-        text(192, 408, "Chance    4.2%", 17, GOLD, True)
-        text(48, 465, "Room features were near chance. The two speech token streams retained identity.", 18)
-    elif index == 12:
-        page.header("FINAL-2    /    PAIRED COMPARISON", "Decay error fell below 0.15 seconds")
-        text(48, 182, "Simulation   /   100 pairs", 17, TEAL, True)
-        text(48, 216, "0.199 to 0.094 s", 28, INK, True)
-        text(48, 290, "Measured   /   75 rooms", 17, TEAL, True)
-        text(48, 324, "0.243 to 0.086 s", 28, INK, True)
-        text(48, 395, "Measured range    0.2 to 1.8 s", 17)
-        text(48, 437, "Error reached 3.934 s in the three", 16, GOLD)
-        text(48, 461, "rooms outside that range.", 16, GOLD)
-    elif index == 13:
-        page.header("FINAL-2    /    LIMITATIONS", "Two limits were missed")
-        text(48, 163, "Wet-mix error", 19, TEAL, True)
-        text(48, 197, "0.037 to 0.052", 23, INK, True)
-        text(48, 239, "Increase 0.015   /   Limit 0.010", 17)
-        text(48, 294, "Estimated vs known room", 19, TEAL, True)
-        text(48, 329, "+6.4 WER points", 23, INK, True)
-        text(48, 370, "95% interval 3.8 to 9.2   /   Limit 3", 17)
-        text(435, 165, "Caption lab example from one recording", 17, MUTED, True)
-        page.crop("captions", (160, 110, 1170, 470), 435, 204, 477)
-        text(435, 383, "The table shows individual captions.", 17, MUTED)
-        text(48, 464, "The study did not measure classroom outcomes for participants.", 18)
-    elif index == 15:
-        rect(0, 0, 960, 540, INK)
-        text(48, 44, "ROOMPROOF    /    FINAL-2    /    TEAM ABHIMANYU", 15, "79DDCA", True)
-        text(48, 111, "Simulated decay error fell by more than half", 34, PAPER, True)
-        text(48, 185, "0.199 s  to  0.094 s", 67, "79DDCA", True)
-        text(48, 289, "Both models were tested on the same 100 previously unused pairs.", 21, PAPER)
-        text(48, 363, "Measured rooms from 0.2 to 1.8 s", 18, "79DDCA", True)
-        text(48, 397, "Error fell from 0.243 to 0.086 s across 75 rooms.", 21, PAPER)
-        text(48, 474, "Wet-mix estimation and caption preservation remain open challenges.", 17, PAPER)
+    def head(self, title, plain):
+        """Title, the presenter's avatar and a one-line takeaway in everyday words."""
+        self.text(48, 34, 690, 80, title, 32, INK, True)
+        name = TEAM[self.speaker][0]
+        self.text(752, 52, 110, 20, name, 12, MUTED, True, "right")
+        self.picture(WORK/f"avatar-{self.speaker}.png", 870, 30, 56)
+        self.box(0, 480, 960, 60, INK)
+        self.text(48, 480, 864, 60, plain, 19, MINT, True, middle=True)
 
 
-SLIDES = [
-    ("RoomProof", "Team Abhimanyu | Samsung Innovation Campus Round 2",
-     "Open with the question: what happens to an instruction when the room changes?"),
-    ("Can we change one speech factor?", "Intervene on content, speaker, pitch or room. Compare the outcome with a matched control.",
-     "Explain intended changes and preserved factors before playing a sample."),
-    ("A classroom instruction", "Do not submit the assignment after 5 PM.",
-     "Ask the audience which words determine whether the submission is late."),
-    ("Four representations", "Zsem: content codes | Zspk: speaker vector\nZstyle: prosody codes and voiced F0 | Zbg: T60 and wet mix",
-     "FACodec codes and WORLD pitch are separate signals."),
-    ("System architecture", "Audio at 16 kHz -> frozen FACodec V2 and custom room encoder -> selected intervention -> playback and scoring",
-     "Point to the pretrained and team-built components."),
-    ("Why the first model missed the target", "Final-1 simulated decay error was 0.214 s [0.195, 0.232]. Training clips ended in silence. Removing that silence in validation exposed a systematic overestimate.",
-     "Final-1 used its own 100 pairs. The 0.15 s goal motivated the revision. Use the new paired comparison to quantify improvement."),
-    ("Train on more realistic endings", "We mixed natural and silent endings and widened the simulated room range. Validation selected CNN seed 23.",
-     "The training loss compares reconstructed speech and paired features. Room labels support validation. The second test evaluates the combined changes."),
-    ("A fresh test for both models", "We froze the candidate before testing both models on 100 unused pairs. Across 400 swaps, the intended factor moved closer to the donor in 87.5% of trials [84.25%, 90.5%].",
-     "The final-2 pair bootstrap ignores repeated speakers. Room movement uses our own encoder. Independent applied-filter decay MAE was 0.095 s [0.078, 0.113]."),
-    ("Listen to the room transfer", "Play A, then transfer the estimated room from B. Check the words before and after playback.",
-     "Mean bias was +0.06 s for decay and +0.05 for wet mix. Existing source echoes remain."),
-    ("The direction of a swap matters", "Adding reverberation raised word error rate by 42.1 points [35.5, 48.7]. Reducing it lowered the rate by 44.5 points [38.6, 50.4].",
-     "There were 50 pairs in each direction. Compare estimated and known rooms to isolate the cost of estimation."),
-    ("Speaker information still leaks", "Validation speaker identity was 37.5% for content, 55.8% for prosody and 5.0% for room features against 4.2% chance.",
-     "On validation, speaker identification scored 37.5% for content, 55.8% for prosody and 5.0% for room features against 4.2% chance. Separately, Final-2 gender probes reached 77% on content, 67% on prosody and 63% on room features against 50% chance."),
-    ("Decay error fell below 0.15 seconds", "Simulation improved from 0.199 to 0.094 s. Across 75 measured rooms in range, error fell from 0.243 to 0.086 s.",
-     "Both models used exactly the same final-2 pairs. Paired changes were -0.105 s [-0.123, -0.087] and -0.157 s [-0.184, -0.128]. The measured range is 0.2 to 1.8 s. Three out-of-range rooms gave 3.934 s MAE."),
-    ("Two limits were missed", "Wet-mix error rose from 0.037 to 0.052 (allowed rise 0.010). Estimated rooms cost 6.4 WER points versus known rooms (limit 3).",
-     "Paired wet-mix change +0.015 [0.011, 0.019]. Estimated versus known room gap +6.4 points [3.8, 9.2]. No human outcomes were measured."),
-    ("Pitch and speaker transfer",
-     "Both original scores missed 0.85. Supplementary measures were defined after the final test.",
-     "Source similarity was 0.782 against dry speech. Pitch correlation was 0.424 against the donor, "
-     "whose own recording in the same room scored about 0.5 on validation. Both missed 0.85. "
-     "Supplementary measures were defined after the final test. Source similarity in matched rooms "
-     "was 0.983 versus 0.102 for another speaker. Time-aligned pitch scored 0.951 before echo "
-     "and 0.759 after, versus 0.162 and 0.163 without a swap. Only frames voiced in both signals "
-     "counted (87% before, 64% after). All scores use 100 pairs except the after-echo pitch control "
-     "(99). Donor voice conversion remained weak at 0.372."),
-    ("What RoomProof demonstrates", "Our custom encoder improved decay estimates in rooms up to 1.8 s. The caption lab exposes what changes when the estimated room replaces the known one.",
-     "On the same Final-2 pairs, simulation MAE fell from 0.199 to 0.094 s. Short route includes slides 1, 3, 4, 5, 7, 9, 11, 12, 15, 16 and 18. The paired evidence is in comparison_with_first_model.csv."),
-]
+def waveform(wav, path, color):
+    x, _ = sf.read(wav)
+    image = Image.new("RGB", (1120, 320), "#"+INK)
+    draw = ImageDraw.Draw(image)
+    peaks = [np.abs(part).max() for part in np.array_split(x, 80)]
+    for i, peak in enumerate(peaks):
+        half = max(4, 130*peak/max(peaks))
+        draw.rounded_rectangle((24+i*13.4, 160-half, 31+i*13.4, 160+half), 3, fill="#"+color)
+    image.save(path)
 
 
+def assets():
+    WORK.mkdir(parents=True, exist_ok=True)
+    for i, member in enumerate(TEAM):
+        picture = avatar(member, 480, 0, False)
+        mask = Image.new("L", picture.size, 0)
+        ImageDraw.Draw(mask).ellipse((7, 7, 473, 473), fill=255)
+        picture.putalpha(mask)
+        picture.save(WORK/f"avatar-{i}.png")
+    for name, color in (("A", MINT), ("B", "F0B98D"), ("A_in_B", "F0B98D")):
+        # A short clip with a still waveform plays in every PowerPoint version, unlike bare WAV files.
+        waveform(VOICE/f"{name}.wav", WORK/f"{name}.png", color)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "5", "-i", str(WORK/f"{name}.png"), "-i", str(VOICE/f"{name}.wav"),
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-af", "apad=pad_dur=0.4",
+                        "-t", f"{sf.info(VOICE/f'{name}.wav').duration+.4:.2f}", str(WORK/f"{name}.mp4")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "3", "-i", str(VIDEO), "-frames:v", "1", "-vf", "scale=1280:-1", str(WORK/"poster.png")], check=True)
 
-def reference_slide(slide, pdf, heading, explanation):
-    """Lay out the paired comparisons in points in both output formats."""
-    def label(x, y, text, size=16, color="102436", bold=False):
-        right = 950
-        if y == 194 and x == 48:
-            right = 485
-        elif 274 <= y <= 374:
-            right = {48: 375, 375: 640, 640: 950}[x]
-        box = slide.shapes.add_textbox(Inches(x / 72), Inches(y / 72),
-                                      Inches((right - x) / 72), Inches((size + 9) / 72))
-        frame = box.text_frame
-        frame.margin_left = frame.margin_top = 0
-        frame.word_wrap = False
-        frame.text = text
-        font = frame.paragraphs[0].font
-        font.name, font.size, font.bold = "Arial", Pt(size), bold
-        pdf.setFont("Helvetica-Bold" if bold else "Helvetica", size)
-        font.color.rgb = RGBColor.from_string(color)
-        pdf.setFillColor("#" + color)
-        pdf.drawString(x, 540 - y - size, text)
 
-    label(48, 25, "ROOMPROOF   /   FINAL-2   /   100 PAIRS   /   95% INTERVALS", 13, "087472", True)
-    label(48, 58, heading, 32, bold=True)
-    label(48, 115, explanation, 17)
-    label(48, 162, "Original measures", 17, "087472", True)
-    label(48, 194, "Source voice vs dry speech    0.782 [0.759, 0.805]")
-    label(485, 194, "Pitch vs donor    0.424 [0.370, 0.475]")
-    label(48, 226, "The donor's own recording in the same room scored about 0.5 for pitch on validation.", 15)
-    for x, title in [(48, "Supplementary measure"), (375, "Score [95% interval]"), (640, "Control")]:
-        label(x, 274, title, 16, "087472", True)
-    rows = [
-        ("Source voice, same room", "0.983 [0.978, 0.987]", "0.102, different speaker"),
-        ("Time-aligned pitch before echo", "0.951 [0.933, 0.965]", "0.162, no swap"),
-        ("Time-aligned pitch after echo", "0.759 [0.712, 0.801]", "0.163, no swap (99 pairs)"),
-    ]
+def clip(page, name, x, y, w, h):
+    page.slide.shapes.add_movie(str(WORK/f"{name}.mp4"), Pt(x), Pt(y), Pt(w), Pt(h), poster_frame_image=str(WORK/f"{name}.png"), mime_type="video/mp4")
+
+
+def title(p):
+    p.text(54, 44, 700, 22, "SAMSUNG INNOVATION CAMPUS  /  AI HACKATHON  /  ROUND 2", 14, MINT, True)
+    p.text(50, 92, 860, 100, "RoomProof", 80, PAPER, True)
+    p.text(54, 198, 860, 40, "When the room changes the words", 32, MINT, True)
+    for i in range(84):
+        height = 46*(.96**i)*(.45+.55*abs(math.cos(i*1.7)))
+        p.box(55+10*i, 300-height, 5, 2*height, MINT)
+    for i, member in enumerate(TEAM):
+        p.picture(WORK/f"avatar-{i}.png", 54+290*i, 372, 74)
+        p.text(140+290*i, 372, 190, 74, member[0], 19, PAPER, True, middle=True)
+    p.text(54, 474, 860, 24, "Team Abhimanyu  /  Christ (Deemed to be University), Bangalore Kengeri Campus", 15, MINT)
+
+
+def hook(p):
+    p.head("A teacher gives one clear instruction", "The student has lost the deadline, and the caption gives no warning.")
+    p.box(48, 128, 864, 118, TEAL, MSO_SHAPE.ROUNDED_RECTANGLE)
+    p.text(72, 142, 800, 20, "WHAT WAS SAID", 14, MINT, True)
+    p.text(72, 168, 816, 70, "Do not submit the assignment after five PM.", 32, WHITE, True)
+    p.arrow(72, 256, 36, 34, GOLD, MSO_SHAPE.DOWN_ARROW)
+    p.text(122, 262, 500, 24, "the same words in an echoey room", 16, MUTED)
+    p.box(48, 300, 864, 118, WHITE, MSO_SHAPE.ROUNDED_RECTANGLE, GOLD)
+    p.text(72, 314, 800, 20, "WHAT THE CAPTION SHOWED", 14, GOLD, True)
+    p.text(72, 340, 816, 70, "Do not submit the assign an after fire clee air", 32, GOLD, True)
+    p.text(48, 432, 864, 24, "Real output from our app. Wav2Vec2 captions, one synthetic recording, room echo estimated from a measured room.", 14, MUTED)
+
+
+def matters(p):
+    p.head("Captions only help if the room lets them", "As the echo grows, captions fail the people who depend on them.")
+    p.text(48, 120, 380, 110, "+42", 104, GOLD, True)
+    p.text(48, 246, 330, 90, "more word errors per 100 words when speech moves to an echoier room", 20, INK, True)
+    p.text(48, 350, 330, 90, "Average of 50 test swaps.\n95% interval: 35.5 to 48.7.", 15, MUTED)
+    for i, (head, body) in enumerate([("Deaf and hard-of-hearing students", "Captions may be their main way to follow a lecture."),
+                                      ("Second-language listeners", "They read along to catch fast or unfamiliar words."),
+                                      ("Everyone in a large hall", "Hard walls and high ceilings create long echoes.")]):
+        p.card(410, 124+112*i, 502, 98, head, body)
+
+
+def hear(p):
+    p.head("Hear it yourself", "Same sentence, same voice. Only the room changed.")
+    for i, (name, label, note) in enumerate([("A", "1. The instruction", "Almost no echo"),
+                                             ("B", "2. A large, echoey room", "Another speaker, echo from a real room"),
+                                             ("A_in_B", "3. The instruction in that room", "Made by RoomProof")]):
+        x = 48+294*i
+        p.text(x, 132, 276, 26, label, 18, TEAL, True)
+        clip(p, name, x, 168, 276, 79*276/276+0)
+        p.text(x, 258, 276, 22, note, 15, MUTED)
+    p.box(48, 306, 864, 140, WHITE, MSO_SHAPE.ROUNDED_RECTANGLE, PALE)
+    p.text(72, 322, 380, 24, "How long the echo lasts", 18, INK, True)
+    p.text(72, 358, 240, 64, "1.04 s", 50, TEAL, True)
+    p.text(72, 418, 260, 20, "our AI's estimate, from sound alone", 14, MUTED)
+    p.text(380, 358, 240, 64, "1.06 s", 50, INK, True)
+    p.text(380, 418, 260, 20, "measured in the real room", 14, MUTED)
+    p.text(660, 350, 230, 80, "Click each picture to play it.", 18, GOLD, True)
+
+
+def idea(p):
+    p.head("Our idea: a mixing desk for speech", "Move one slider, keep the others still, and measure what changes.")
+    for i, (head, body, level, color) in enumerate([("Words", "what is said", .7, INK), ("Speaker", "who says it", .45, INK),
+                                                    ("Prosody", "the melody of speech", .6, INK), ("Room", "where it is said", .25, GOLD)]):
+        x = 48+222*i
+        p.box(x, 126, 198, 322, WHITE, MSO_SHAPE.ROUNDED_RECTANGLE, GOLD if i == 3 else PALE)
+        p.box(x+96, 148, 6, 190, PALE)
+        p.box(x+70, 148+190*(1-level)-13, 58, 26, color, MSO_SHAPE.ROUNDED_RECTANGLE)
+        p.text(x, 356, 198, 28, head, 23, color if i == 3 else TEAL, True, "center")
+        p.text(x, 390, 198, 24, body, 16, MUTED, align="center")
+    p.text(714, 420, 198, 20, "our own AI model", 14, GOLD, True, "center")
+
+
+def architecture(p):
+    p.head("How the pieces fit together", "Existing AI handles the voice. The AI we built and trained handles the room.")
+    p.card(48, 226, 168, 104, "Recordings", "A and B", size=18)
+    p.arrow(224, 266)
+    p.box(264, 128, 330, 142, INK, MSO_SHAPE.ROUNDED_RECTANGLE)
+    p.text(284, 142, 290, 20, "ALREADY EXISTS, UNCHANGED", 13, MINT, True)
+    p.text(284, 166, 290, 100, "FACodec V2\nWords, speaker, prosody\nWORLD\nPitch of the voice", 17, WHITE)
+    p.box(264, 288, 330, 142, GOLD, MSO_SHAPE.ROUNDED_RECTANGLE)
+    p.text(284, 302, 290, 20, "BUILT AND TRAINED BY US", 13, WHITE, True)
+    p.text(284, 326, 290, 100, "Room encoder\nHow long is the echo?\nHow strong is the echo?", 20, WHITE, True)
+    p.arrow(602, 266)
+    p.card(642, 128, 270, 90, "Swap one factor", "Keep the other three", size=17)
+    p.arrow(762, 222, 30, 24, shape=MSO_SHAPE.DOWN_ARROW)
+    p.card(642, 250, 270, 84, "Create new speech", "A's sentence in B's room", size=17)
+    p.arrow(762, 338, 30, 24, shape=MSO_SHAPE.DOWN_ARROW)
+    p.card(642, 366, 270, 84, "Check everything", "Captions, voice and echo", size=17)
+
+
+def encoder(p):
+    p.head("Two numbers describe the echo", "Clap in a hall: how long it rings, and how loud the ringing is.")
+    for x, head, body, span, strength in ((48, "Decay time", "How long the echo lasts", .94, 1), (492, "Wet mix", "How much of the sound is echo", .9, .45)):
+        p.box(x, 122, 420, 168, WHITE, MSO_SHAPE.ROUNDED_RECTANGLE, PALE)
+        p.text(x+20, 134, 380, 26, head, 22, TEAL, True)
+        p.text(x+20, 164, 380, 22, body, 16, MUTED)
+        for i in range(36):
+            height = 78*(span**i)*(strength if i else 1)
+            p.box(x+22+10.4*i, 276-height, 6, max(height, 2), TEAL if i == 0 else GOLD)
+    for i, (head, body) in enumerate([("Listen", "Turn sound into a picture of 80 pitch bands"), ("Find patterns", "Four convolution layers look for echo trails"),
+                                      ("Summarize", "Average and spread across the recording"), ("Answer", "Decay time and wet mix")]):
+        x = 48+222*i
+        p.box(x, 312, 198, 112, TEAL if i == 3 else INK, MSO_SHAPE.ROUNDED_RECTANGLE)
+        p.text(x+14, 324, 172, 26, head, 19, WHITE, True)
+        p.text(x+14, 354, 172, 66, body, 15, WHITE)
+        if i < 3:
+            p.arrow(x+200, 358, 20, 18, GOLD)
+    p.text(48, 440, 864, 24, "A compact CNN with 454,722 parameters, trained from scratch in PyTorch. Large language models have billions.", 15, MUTED)
+
+
+def learning(p):
+    p.head("It learns like a cook: guess, make, compare", "Nobody tells the AI the right answer. It learns by rebuilding what it heard.")
+    for i, (head, cook, body) in enumerate([("1  Listen", "Taste a dish", "Hear speech in a simulated room"), ("2  Guess", "Guess the recipe", "Estimate the two echo numbers"),
+                                            ("3  Rebuild", "Cook it yourself", "Add that echo to the clean speech"), ("4  Compare", "Taste both", "The difference teaches the AI")]):
+        x = 48+222*i
+        p.box(x, 130, 198, 206, INK, MSO_SHAPE.ROUNDED_RECTANGLE)
+        p.text(x+16, 146, 170, 28, head, 22, MINT, True)
+        p.text(x+16, 190, 170, 46, cook, 18, "F0B98D", True)
+        p.text(x+16, 244, 170, 80, body, 17, WHITE)
+        if i < 3:
+            p.arrow(x+200, 222, 20, 20, GOLD)
+    p.arrow(64, 344, 832, 22, GOLD, MSO_SHAPE.LEFT_ARROW)
+    p.text(48, 370, 864, 22, "repeat 500 times", 15, GOLD, True, "center")
+    for i, (number, label) in enumerate([("10 hours", "of training speech"), ("25 minutes", "to train three models"), ("0", "GPUs needed")]):
+        p.text(48+296*i, 400, 290, 36, number, 28, TEAL, True)
+        p.text(48+296*i, 438, 290, 22, label, 15, MUTED)
+
+
+def code(p):
+    p.head("The real training code", "Four lines do the four steps. The true room values never enter the loss.")
+    for i, (step, line, meaning) in enumerate([
+            ("1", "y=render(x,room,excitation)", "Put clean speech x into a random room"),
+            ("2", "p,q=net(torch.cat([y,render(z,room,excitation)])).chunk(2)", "Estimate that room from two different sentences"),
+            ("3", "pred=render(x,p,excitation)", "Rebuild the sound from the estimate"),
+            ("4", "loss=spectral(pred,y)", "Compare the two sounds")]):
+        y = 124+80*i
+        p.box(48, y, 864, 70, INK, MSO_SHAPE.ROUNDED_RECTANGLE)
+        p.box(62, y+16, 38, 38, GOLD, MSO_SHAPE.OVAL)
+        p.text(62, y+16, 38, 38, step, 19, WHITE, True, "center", True)
+        p.text(118, y+10, 780, 24, line, 17, MINT, True, font="Courier New")
+        p.text(118, y+38, 780, 24, meaning, 17, WHITE)
+    p.text(48, 448, 864, 22, "From fit() in experiment.py. Later steps add more sound comparisons and two small stabilizing terms.", 14, MUTED)
+
+
+def app(p):
+    p.head("A working app anyone can try", "Load two recordings, press one button, and hear and read the result.")
+    image = Image.open(SHOTS/"generated.png").convert("RGB")
+    image.crop((130, 20, 1610, 1000)).save(WORK/"app.png")
+    p.picture(WORK/"app.png", 48, 122, 510)
+    for i, (head, body) in enumerate([("Hear it", "Play the sentence in its new room"), ("Read it", "Compare transcripts before and after"),
+                                      ("Measure it", "See echo, word errors and voice similarity"), ("Test it", "Try many rooms in the caption lab")]):
+        y = 122+86*i
+        p.box(582, y+6, 40, 40, TEAL, MSO_SHAPE.OVAL)
+        p.text(582, y+6, 40, 40, str(i+1), 19, WHITE, True, "center", True)
+        p.text(636, y, 276, 26, head, 20, INK, True)
+        p.text(636, y+28, 276, 44, body, 16, MUTED)
+
+
+def demo(p):
+    p.head("See it in action", "Our avatars walk through the full demo in two and a half minutes.")
+    p.slide.shapes.add_movie(str(VIDEO), Pt(190), Pt(116), Pt(580), Pt(326), poster_frame_image=str(WORK/"poster.png"), mime_type="video/mp4")
+    p.text(48, 448, 864, 22, "Click to play. For privacy, the video uses AI-generated avatars and voices instead of our own.", 14, MUTED, align="center")
+
+
+def twist(p):
+    p.head("Then our first model failed", "We had trained it on speech that always ended in silence. Real speech often does not.")
+    p.text(48, 120, 380, 24, "Average error in echo length", 17, MUTED, True)
+    for y, name, value, color in ((152, "Our goal", .150, TEAL), (206, "First model", .214, GOLD)):
+        p.text(48, y+8, 120, 26, name, 18, INK, True)
+        p.box(170, y, value*1000, 40, color)
+        p.text(170+value*1000+10, y+6, 90, 28, f"{value:.3f} s", 19, color, True)
+    p.text(48, 264, 380, 100, "We could have hidden this.\nInstead, we looked for the cause.", 21, INK, True)
+    p.card(48, 344, 400, 112, "The clue", "On clips without the silent ending, its guesses ran about 0.2 s too long.", size=17)
+    for y, head, silent in ((120, "Training clips: speech, then silence", True), (296, "Real recordings: speech often runs to the end", False)):
+        p.box(486, y, 426, 160, WHITE, MSO_SHAPE.ROUNDED_RECTANGLE, PALE)
+        p.text(506, y+14, 390, 24, head, 17, GOLD if silent else TEAL, True)
+        for i in range(38):
+            height = 42*(.35+.65*abs(math.sin(i*.9)*math.cos(i*.37)))
+            if silent and i > 27:
+                height = 42*.4*.6**(i-28)+1
+            p.box(506+10.2*i, y+98-height, 6, 2*height, (GOLD if silent and i > 27 else INK))
+
+
+def results(p):
+    p.head("We fixed the cause, and the error halved", "On recordings neither model had heard, the error fell by more than half.")
+    scale = 1500
+    for y, head, old, new in ((122, "Simulated rooms, 100 pairs", .199, .094), (272, "Real measured rooms, 75 rooms", .243, .086)):
+        p.text(48, y, 560, 24, head, 18, TEAL, True)
+        for k, (name, value, color) in enumerate((("Before", old, GOLD), ("After", new, TEAL))):
+            p.text(48, y+38+44*k, 80, 26, name, 17, INK, True)
+            p.box(130, y+32+44*k, value*scale, 34, color)
+            p.text(138+value*scale, y+36+44*k, 100, 26, f"{value:.3f} s", 18, color, True)
+    p.box(130+.15*scale, 148, 2, 262, INK)
+    p.text(130+.15*scale-60, 414, 122, 20, "goal 0.150 s", 14, INK, True, "center")
+    p.card(640, 122, 272, 300, "A fair test", "Rules written first\n\nModel frozen before testing\n\n100 unused recording pairs\n\nBoth models heard the same clips\n\nRun only once", size=16)
+    p.text(48, 444, 864, 22, "Average error in echo length. Measured rooms from 0.2 to 1.8 s.", 14, MUTED)
+
+
+def proof(p):
+    p.head("The estimates follow the truth", "The closer a dot is to the line, the better the guess.")
+    p.picture(FIGURES/"decay_estimates.png", 48, 118, h=346)
+    p.card(530, 122, 382, 96, "Each dot is one recording", "Across: the true echo length.\nUp: our estimate.", size=16)
+    p.card(530, 232, 382, 96, "Orange means a real room", "The model trained only on simulated rooms, yet it works on real ones.", size=16)
+    p.card(530, 342, 382, 114, "Where it stops working", "Three rooms with very long echoes are not shown. There the error was 3.9 s.", accent=GOLD, size=16)
+
+
+def limits(p):
+    p.head("What does not work yet", "We publish our misses, so you can trust our wins.")
+    for i, (head, number, body) in enumerate([
+            ("Echo strength", "0.037 to 0.052", "This error rose slightly. We had allowed 0.010, and it rose 0.015."),
+            ("Caption match", "6.4 points", "Extra word errors against the true room. Our limit was 3."),
+            ("Changing the voice", "0.37 of 1", "The new voice only partly resembles the target speaker."),
+            ("Clean separation", "Partial", "The word and melody codes still reveal who is speaking.")]):
+        y = 122+86*i
+        p.box(48, y, 864, 76, WHITE, MSO_SHAPE.ROUNDED_RECTANGLE, PALE)
+        p.text(68, y, 250, 76, head, 19, INK, True, middle=True)
+        p.text(324, y, 190, 76, number, 23, GOLD, True, middle=True)
+        p.text(524, y, 372, 76, body, 16, MUTED, middle=True)
+
+
+def future(p):
+    p.head("Where this can go", "Test captions against the room before a student depends on them.")
+    p.text(48, 120, 864, 26, "WHAT WORKS TODAY", 15, TEAL, True)
+    for i, (head, body) in enumerate([("Estimate a room", "From speech alone, no equipment"), ("Preview its effect", "Hear and read speech in that room"), ("Compare captions", "Check negation, numbers and keywords")]):
+        p.card(48+296*i, 146, 272, 116, head, body, size=16)
+    p.text(48, 290, 864, 26, "WHAT WE PLAN NEXT", 15, GOLD, True)
+    for i, (head, body) in enumerate([("Classroom study", "Test with volunteers. Not done yet."), ("Room check", "Warn when a room may harm captions"), ("Longer echoes", "Extend the model to very large halls")]):
+        p.card(48+296*i, 316, 272, 116, head, body, accent=GOLD, size=16)
+
+
+def closing(p):
+    p.text(48, 44, 864, 50, "Three things to remember", 38, PAPER, True)
+    for i, (head, body) in enumerate([("Rooms change words", "Moving speech to an echoier room added 42 word errors per 100 words."),
+                                      ("Our AI hears the room", "Its error fell from 0.199 to 0.094 seconds on unused recordings."),
+                                      ("We show our work", "Code, model, results and misses are all public.")]):
+        y = 122+84*i
+        p.box(48, y, 54, 54, MINT, MSO_SHAPE.OVAL)
+        p.text(48, y, 54, 54, str(i+1), 25, INK, True, "center", True)
+        p.text(124, y-3, 780, 30, head, 24, MINT, True)
+        p.text(124, y+28, 780, 28, body, 18, PAPER)
+    for i, member in enumerate(TEAM):
+        p.picture(WORK/f"avatar-{i}.png", 48+230*i, 392, 60)
+        p.text(116+230*i, 392, 160, 60, member[0], 15, PAPER, True, middle=True)
+    p.text(48, 476, 864, 28, "Thank you. Questions?     "+REPO, 18, MINT, True)
+
+
+def backup_directions(p):
+    p.head("Backup: echo works in both directions", "Add echo and errors rise. Remove echo and they fall by a similar amount.")
+    p.text(48, 122, 864, 24, "Change in word error rate, percentage points, 50 pairs per direction", 17, MUTED)
+    p.box(480, 168, 2, 190, MUTED)
+    for y, value, head, interval, color in ((184, 42.1, "More echo", "+35.5 to +48.7", GOLD), (280, -44.5, "Less echo", "-50.4 to -38.6", TEAL)):
+        p.box(481+min(0, value*8), y, abs(value)*8, 58, color)
+        p.text(481+min(0, value*8), y, abs(value)*8, 58, f"{value:+.1f}", 26, WHITE, True, "center", True)
+        x = 130 if value > 0 else 510
+        p.text(x, y+4, 330, 26, head, 20, INK, True)
+        p.text(x, y+32, 330, 22, "95% interval  "+interval, 15, MUTED)
+    p.text(48, 392, 864, 60, "Averaging the two directions gives almost zero, which would hide the effect. That is why we report them separately.", 18)
+
+
+def backup_scores(p):
+    p.head("Backup: voice and pitch scores", "Compared in the same room, the speaker's voice is almost perfectly kept.")
+    p.text(48, 116, 864, 46, "Both original scores missed our 0.85 target. We defined the extra measures after the final test, so we report both.", 17, GOLD, True)
+    rows = [("Measure", "Score", "95% interval", "Control"),
+            ("Original: voice against dry speech", "0.782", "0.759 to 0.805", ""), ("Original: pitch against the donor", "0.424", "0.370 to 0.475", ""),
+            ("Extra: voice, both in the same room", "0.983", "0.978 to 0.987", "0.102, other speaker"),
+            ("Extra: pitch over time, before echo", "0.951", "0.933 to 0.965", "0.162, no swap"), ("Extra: pitch over time, after echo", "0.759", "0.712 to 0.801", "0.163, no swap")]
     for i, row in enumerate(rows):
-        for x, text in zip((48, 375, 640), row):
-            label(x, 308 + i * 33, text, bold=x == 375)
-    label(48, 425, "Pitch counted only frames voiced in both signals (87% before echo, 64% after).")
-    label(48, 470, "Conversion to the donor voice remained weak at 0.372 [0.352, 0.392].", 17, "874017", True)
+        y = 172+38*i
+        p.box(48, y, 864, 36, INK if i == 0 else WHITE)
+        for x, w, value in zip((62, 410, 520, 690), (340, 100, 160, 215), row):
+            p.text(x, y, w, 36, value, 15, WHITE if i == 0 else INK, i == 0 or x == 410, middle=True)
+    p.text(48, 410, 864, 60, "Extra pitch scores count only moments voiced in both recordings: 87% before echo, 64% after. Changing into the donor's voice stays weak at 0.372.", 15, MUTED)
 
 
-IMPLEMENTATION = [
-    "Our model has 454,722 trainable parameters. FACodec stays frozen. Pooling by mean and spread lets it accept clips of any length. "
-    "We also built a CNN-GRU. It scored worse on validation, so we kept the simpler CNN.",
-    "These are lines from fit() in experiment.py. The network never sees the true room values in the loss, only the sound they produce. "
-    "Training knows the clean speech and the noise used by the simulator. At test time the encoder gets only the reverberant recording. "
-    "Extra terms compare mel energy, waveform and envelope. Consistency and variance terms showed no measurable benefit.",
-    "Show the repository here. The full evaluation resumes after interruptions because each pair is saved. "
-    "Our trained encoder is in submission/model. setup_data.py downloads the public speech.",
+def backup_leakage(p):
+    p.head("Backup: who is speaking?", "On validation, our room model says almost nothing about who is speaking.")
+    p.text(48, 122, 864, 24, "How often a simple classifier names the right speaker out of 24, on validation", 17, MUTED)
+    for i, (name, value, color) in enumerate((("Speaker", 93.8, INK), ("Prosody", 55.8, GOLD), ("Words", 37.5, GOLD), ("Room (ours)", 5.0, TEAL))):
+        y = 166+58*i
+        p.text(48, y+6, 140, 28, name, 18, INK, True)
+        p.box(196, y, 600, 40, PALE)
+        p.box(196, y, value*6, 40, color)
+        p.text(810, y+6, 100, 28, f"{value:.1f}%", 20, INK, True)
+    p.box(196+4.2*6, 156, 2, 240, INK)
+    p.text(48, 408, 864, 60, "The line marks guessing, 4.2%. The words and prosody codes come from FACodec, which we left unchanged, so they still carry the speaker.", 16, MUTED)
+
+
+def backup_run(p):
+    p.head("Backup: run it, and the tools we used", "Everything needed to check our work is in one public repository.")
+    p.box(48, 122, 500, 190, INK, MSO_SHAPE.ROUNDED_RECTANGLE)
+    for i, line in enumerate(("pip install -r requirements.txt", "python setup_data.py", "python -m unittest discover -s tests", "python app.py")):
+        p.text(68, 142+40*i, 470, 26, line, 17, MINT, True, font="Courier New")
+    p.card(572, 122, 340, 190, "In the repository", "Trained model and app\n29 automated tests\nFive notebooks\nResults and limitations", size=17)
+    p.card(48, 330, 864, 126, "How we used AI tools", "Claude Code, Codex and ChatGPT helped extensively with code, experiments and documents, under our direction. Details are in docs/Tools_and_AI_Usage.md.", size=17)
+
+
+# title for the notes document, presenter, drawing function, spoken script
+SLIDES = [
+    ("Title", 0, title, "Good morning. We are Team Abhimanyu. I'm Karthick, and with me are Prasanna and Viswakowsik. Our project, RoomProof, asks a simple question: what happens to your words when the room changes?"),
+    ("The hook", 0, hook, "Imagine a teacher says: do not submit the assignment after five PM. [Pause. Let the jury read the caption.] This is what the caption showed in an echoey room. The deadline is gone. This is real output from our app. To be fair, a stronger model, Whisper, still got this sentence right. Many caption tools are not that strong."),
+    ("Why it matters", 0, matters, "This is not one unlucky sentence. In fifty test swaps into an echoier room, captions made 42 more word errors per 100 words. People who depend on captions cannot simply ask the room to be quiet."),
+    ("Hear it", 0, hear, "Let's listen. [Play 1.] That is our instruction. [Play 2.] This is a different speaker in a large room, with an echo measured in a real room. [Play 3.] And this is our instruction moved into that room. Our AI estimated the echo from sound alone: 1.04 seconds. The real value is 1.06."),
+    ("The idea", 0, idea, "Think of speech as a mixing desk with four sliders: the words, the speaker, the melody, and the room. Normally they are all mixed together. RoomProof lets us move one slider and ask what happened to the rest. Prasanna will show you how we built it."),
+    ("Architecture", 1, architecture, "Thank you, Karthick. I'm Prasanna. Two recordings go in. An existing model, FACodec, separates the words, the speaker and the melody. We did not change it. The orange box is ours: a room encoder we built and trained from scratch. We then swap one factor, create new speech, and check the captions, the voice and the echo."),
+    ("The room encoder", 1, encoder, "Clap your hands in a hall. You notice two things: how long it rings, and how loud the ringing is. Those are the two numbers our model estimates, decay time and wet mix. It turns sound into a picture, looks for echo trails, and gives its answer. It is a small model, under half a million parameters."),
+    ("How it learns", 1, learning, "How does it learn without being told the answer? Think of a cook. You taste a dish, guess the recipe, cook it yourself, and compare. Our model hears speech in a simulated room, guesses the echo, rebuilds the sound, and learns from the difference. In training it does have the clean speech for the rebuilding step. In use, it only needs the recording."),
+    ("The code", 1, code, "These are four real lines from our training code, one for each step. Look at the last line: we compare sounds, not room values. That is what makes it self-supervised."),
+    ("The app", 1, app, "This is the working app. You load two recordings, choose what to swap, and press one button. You can hear it, read it, and measure it. It runs on an ordinary computer without a graphics card."),
+    ("Demo video", 1, demo, "[Play the video if time allows, or open the app live.] If time is short, skip this slide: the jury has already heard the key example. Viswakowsik will now tell you about our results."),
+    ("The setback", 2, twist, "I'm Viswakowsik. Here is the honest part. Our first model missed its target. Instead of hiding that, we investigated. Every training clip ended in silence, so the model could always hear the echo fade. Real recordings often stop while someone is still speaking. That made its guesses about 0.2 seconds too long."),
+    ("The result", 2, results, "We fixed the training clips and used a wider range of rooms. Then we tested both models on 100 pairs of recordings neither had heard. We wrote the rules first, froze the model, and ran the test once. The error fell by more than half in simulated rooms, and even further with echoes measured in real rooms."),
+    ("The evidence", 2, proof, "Each dot is one recording. If our guess were perfect, every dot would sit on the line. The orange dots use real measured rooms, although the model trained only on simulated ones. Very long echoes still fail: in three rooms beyond this range the error was almost four seconds."),
+    ("Limits", 2, limits, "We also want to show you what does not work yet. The echo strength estimate got slightly worse. Our estimated rooms still add word errors compared with the true room. Turning one speaker into another is weak. And the parts are not perfectly separated."),
+    ("What comes next", 2, future, "Today, RoomProof can estimate a room from speech, preview its effect, and compare captions. Next, we want to test it with real volunteers in classrooms. We have not done that yet. The goal is simple: check the room before someone depends on the captions."),
+    ("Closing", 2, closing, "Three things to remember. Rooms change words. Our AI can hear the room. And we show our work, including our misses. Thank you. We would love your questions."),
+    ("Backup: both directions", 2, backup_directions, "Use if asked why we report two directions. Half of the swaps add echo and half remove it, so the overall average is close to zero and would hide the effect."),
+    ("Backup: voice and pitch", 1, backup_scores, "Use if asked about speaker or pitch scores. The original scores compare echoey output with dry speech. Even the real speaker in the true room reached only about 0.81 that way on validation. We added fairer measures after the final test and label them as extra."),
+    ("Backup: leakage", 1, backup_leakage, "Use if asked whether the four parts are independent. They are not fully independent. In the final test our room features still carried some gender information: 63% against 50% chance."),
+    ("Backup: tools", 0, backup_run, "Use if asked how to reproduce the work or how we used AI. Answer openly: AI assistants helped extensively, and the AI usage page explains where."),
 ]
+NOTES = [(name, f"{TEAM[speaker][0]}: {notes}") for name, speaker, _, notes in SLIDES]
 
 
-# Titles and notes in presentation order, for the notes document.
-NOTES = [(title, notes) for title, _, notes in SLIDES]
-NOTES[5:5] = [(f"Implementation {i} of 3", notes) for i, notes in enumerate(IMPLEMENTATION, 1)]
-
-
-def implementation_slide(page, number):
-    """Hands-on slides between the architecture and the results."""
-    text, rect = page.text, page.rect
-    if number == 0:
-        page.header("IMPLEMENTATION    /    1 OF 3", "Our room encoder: from echo to two numbers")
-        for i, (title, line1, line2) in enumerate([
-            ("Listen", "16 kHz waveform", "80 log-mel bands"),
-            ("Find patterns", "4 convolution blocks", "32, 64, 128, 256 filters"),
-            ("Summarize", "Mean and spread", "512 summary values"),
-            ("Predict", "Two dense layers", "then two outputs"),
-        ]):
-            x = 48 + 222 * i
-            rect(x, 170, 198, 128, TEAL if i == 3 else INK)
-            text(x + 14, 186, title, 20, PAPER, True)
-            text(x + 14, 224, line1, 16, PAPER)
-            text(x + 14, 252, line2, 15, PAPER)
-            if i < 3:
-                rect(x + 198, 233, 24, 2, MUTED)
-        page.row(330, "Decay time", "How long the echo lasts, from 0.1 to 3.0 seconds.")
-        page.row(392, "Wet mix", "How much of the sound is echo, from 0 to 1.")
-        text(48, 472, "454,722 trainable parameters, written in PyTorch and trained from scratch.", 18, MUTED)
-    elif number == 1:
-        page.header("IMPLEMENTATION    /    2 OF 3", "The training loop never uses the room labels")
-        for i, (line, meaning) in enumerate([
-            ("y=render(x,room,excitation)", "Put clean speech x in a random simulated room."),
-            ("p,q=net(torch.cat([y,render(z,room,excitation)])).chunk(2)", "Estimate that room from two different sentences."),
-            ("pred=render(x,p,excitation)", "Rebuild the sound from the estimate p."),
-            ("loss=spectral(pred,y)", "Compare the sounds, not the room values."),
-        ]):
-            y = 156 + 66 * i
-            rect(48, y, 5, 50, TEAL)
-            text(68, y, line, 16, INK, code=True)
-            text(68, y + 25, meaning, 17, MUTED)
-        rect(48, 428, 864, 2, PALE)
-        text(48, 442, "10 hours of speech, 2,776 clips. Batches of 16, 500 steps, Adam, three seeds.", 17)
-        text(48, 472, "About 25 minutes on one CPU for all three seeds. No GPU was used.", 17)
-    else:
-        page.header("IMPLEMENTATION    /    3 OF 3", "The working solution, end to end")
-        for i, (path, meaning) in enumerate([
-            ("roomproof/models/", "Room encoder, room renderer and FACodec wrapper"),
-            ("roomproof/inference/", "Swap words, voice, pitch or room"),
-            ("experiment.py", "Self-supervised training with resumable checkpoints"),
-            ("assess.py", "100-pair evaluation with controls and intervals"),
-            ("app.py", "Gradio app: analyse, swap, test captions, export"),
-        ]):
-            text(48, 158 + 37 * i, path, 16, TEAL, code=True)
-            text(312, 157 + 37 * i, meaning, 17)
-        rect(48, 356, 864, 132, INK)
-        for i, line in enumerate(["python -m pip install -r requirements.txt", "python setup_data.py",
-                                  "python -m unittest discover -s tests", "python app.py"]):
-            text(68, 369 + 28 * i, line, 16, "79DDCA", code=True)
-
-
-def main():
-    output = Path("reports/round2-final2")
-    output.mkdir(parents=True, exist_ok=True)
+def main(out):
+    out.mkdir(parents=True, exist_ok=True)
+    assets()
     deck = Presentation()
+    deck.slide_width, deck.slide_height = Pt(960), Pt(540)
     info = deck.core_properties
     info.author = info.last_modified_by = "Team Abhimanyu"
     info.title = "RoomProof, Samsung Innovation Campus Round 2"
-    deck.slide_width = Inches(13.333)
-    deck.slide_height = Inches(7.5)
-    pdf = Canvas(str(output / "RoomProof_Round2.pdf"), pagesize=(960, 540))
-    pdf.setAuthor(info.author)
-    pdf.setTitle(info.title)
-    figures = Path("runs/handoff/final-2-cnn-23-f75642ce5227/figures")
-    charts = {7: figures / "ablations.png", 12: figures / "decay_estimates.png"}
-    def new_slide(notes):
-        slide = deck.slides.add_slide(deck.slide_layouts[6])
-        slide.background.fill.solid()
-        slide.background.fill.fore_color.rgb = RGBColor.from_string("F2F7F7")
-        pdf.setFillColor("#f2f7f7")
-        pdf.rect(0, 0, 960, 540, stroke=0, fill=1)
-        slide.notes_slide.notes_text_frame.text = notes
-        return slide
-
-    for index, (heading, body, notes) in enumerate(SLIDES, 1):
-        slide = new_slide(notes)
-        if index == 14:
-            reference_slide(slide, pdf, heading, body)
+    for (_, speaker, draw, _), (_, notes) in zip(SLIDES, NOTES):
+        page = Page(deck, speaker, draw in (title, closing))
+        draw(page)
+        page.slide.notes_slide.notes_text_frame.text = notes
+        fade = parse_xml('<p:transition xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" spd="med"><p:fade/></p:transition>')
+        timing = page.slide._element.find("{http://schemas.openxmlformats.org/presentationml/2006/main}timing")
+        if timing is None:
+            page.slide._element.append(fade)
         else:
-            visual_slide(Page(slide, pdf), index)
-        if index in charts:
-            chart = charts[index]
-            with Image.open(chart) as image:
-                width, height = image.size
-            scale = min(535 / width, 350 / height)
-            w, h = width * scale, height * scale
-            x, y = 642 - w / 2, 331 - h / 2
-            slide.shapes.add_picture(str(chart), Inches(x / 72), Inches(y / 72),
-                                     Inches(w / 72), Inches(h / 72))
-            pdf.drawImage(str(chart), x, 540 - y - h, w, h)
-        pdf.showPage()
-        if index == 5:
-            for number, notes in enumerate(IMPLEMENTATION):
-                implementation_slide(Page(new_slide(notes), pdf), number)
-                pdf.showPage()
-    pdf.save()
-    deck.save(output / "RoomProof_Round2.pptx")
+            timing.addprevious(fade)
+    path = (out/"RoomProof_Round2.pptx").resolve()
+    deck.save(path)
+    export = ("$p=New-Object -ComObject PowerPoint.Application; $d=$p.Presentations.Open('{0}',-1,0,0); $d.SaveAs('{1}',32); "
+              "$d.Close(); if ($p.Presentations.Count -eq 0) {{ $p.Quit() }}").format(path, path.with_suffix(".pdf"))
+    subprocess.run(["powershell", "-NoProfile", "-Command", export], check=True)
 
 
 if __name__ == "__main__":
-    main()
-
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("reports/round2-final2"))
