@@ -12,7 +12,7 @@ Samsung Innovation Campus AI Hackathon 2026-27, Round 2
 | Item | File |
 |---|---|
 | Presentation, architecture and hands-on implementation | [RoomProof_Round2.pptx](submission/RoomProof_Round2.pptx) ([PDF](submission/RoomProof_Round2.pdf)) |
-| Video demonstration, under 3 minutes with narration | [RoomProof_Demo.mp4](submission/RoomProof_Demo.mp4) |
+| Video demonstration, under 3 minutes, presented by three team avatars | [RoomProof_Demo.mp4](submission/RoomProof_Demo.mp4) |
 | Technical report | [Technical_Report.pdf](submission/Technical_Report.pdf) |
 | Results and limitations | [submission/results](submission/results), [limitations](submission/results/limitations.md) |
 | Trained room encoder | [submission/model](submission/model) |
@@ -99,4 +99,4 @@ Seeds 11 and 37 work the same way. In parallel, all three took about 25 minutes 
 
 AI assistants (Claude Code, Codex and ChatGPT) were used extensively in development. [Tools and AI usage](docs/Tools_and_AI_Usage.md) explains where.
 
-Speech from [LibriSpeech](https://www.openslr.org/12/) (CC BY 4.0). The audio examples are modified excerpts. The video uses synthetic [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices. Room responses from [RIRS_NOISES](https://www.openslr.org/28/). Pretrained models: [FACodec V2](https://huggingface.co/amphion/naturalspeech3_facodec), [Whisper](https://huggingface.co/openai/whisper-small.en), [Wav2Vec2](https://huggingface.co/facebook/wav2vec2-base-960h) and [ECAPA-TDNN](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), each under its own terms.
+Speech from [LibriSpeech](https://www.openslr.org/12/) (CC BY 4.0). The audio examples are modified excerpts. For privacy, the video uses AI-generated avatars and [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voices instead of our own. Room responses from [RIRS_NOISES](https://www.openslr.org/28/). Pretrained models: [FACodec V2](https://huggingface.co/amphion/naturalspeech3_facodec), [Whisper](https://huggingface.co/openai/whisper-small.en), [Wav2Vec2](https://huggingface.co/facebook/wav2vec2-base-960h) and [ECAPA-TDNN](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), each under its own terms.

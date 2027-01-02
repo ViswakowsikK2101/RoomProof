@@ -31,7 +31,8 @@ From December 28 to 31, 2026, these assistants wrote most of the code and docume
 
 ## Synthetic media
 
-- The demo video uses computer voices (Kokoro, Apache 2.0) for the narration and both example recordings. The video says so on screen. The echo in recording B was measured in a real room.
+- **For privacy, the demo video uses AI-generated avatars and voices instead of our real faces and voices.** The three cartoon avatars represent the team members but are not likenesses. The voices come from Kokoro (Apache 2.0) and are not copies of ours. The video says this on screen and in its closing words.
+- The two example recordings in the video also use Kokoro voices. The echo in recording B was measured in a real room.
 - The audio examples contain real LibriSpeech recordings changed by RoomProof. All reported test results use human speech. No participant voices were recorded.
 
 ## How the results were kept honest
